@@ -1,0 +1,211 @@
+package configs
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"sync"
+	"time"
+
+	"backend/internal/domain"
+	"backend/pkg/utils"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+)
+
+var (
+	DB   *gorm.DB
+	dbMu sync.Mutex
+)
+
+func fallbackSQLite() (*gorm.DB, error) {
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		dbPath = "agritrack.db" // local development fallback
+	}
+	return gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
+}
+
+func SeedDefaultRoles(db *gorm.DB) error {
+	roles := []domain.Role{
+		{ID: 1, Name: "SuperAdmin", Description: "Full administrative access"},
+		{ID: 2, Name: "FarmWorker", Description: "Standard farm operations access"},
+	}
+	for _, role := range roles {
+		var existing domain.Role
+		if err := db.Where("id = ? OR name = ?", role.ID, role.Name).First(&existing).Error; err == nil {
+			continue
+		}
+		if err := db.Create(&role).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func SeedDefaultUsers(db *gorm.DB) error {
+	var userCount int64
+	if err := db.Model(&domain.User{}).Where("email = ?", "farmer@agritrack.ai").Count(&userCount).Error; err == nil && userCount > 0 {
+		return nil
+	}
+
+	if err := SeedDefaultRoles(db); err != nil {
+		return err
+	}
+
+	var existing domain.User
+	if err := db.Where("email = ?", "farmer@agritrack.ai").First(&existing).Error; err == nil {
+		return nil
+	}
+
+	var role domain.Role
+	roleID := uint(2)
+	if err := db.Where("name = ?", "FarmWorker").First(&role).Error; err == nil {
+		roleID = role.ID
+	}
+
+	hashedPassword, err := utils.HashPassword("Password123")
+	if err != nil {
+		return err
+	}
+
+	user := &domain.User{
+		FirstName:    "Farmer",
+		LastName:     "Demo",
+		Email:        "farmer@agritrack.ai",
+		PasswordHash: hashedPassword,
+		RoleID:       roleID,
+	}
+
+	return db.Create(user).Error
+}
+
+func resolvePostgresDSN() string {
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		databaseURL = os.Getenv("POSTGRES_URL")
+	}
+	if databaseURL == "" {
+		databaseURL = os.Getenv("DIRECT_URL")
+	}
+	if databaseURL != "" {
+		return databaseURL
+	}
+
+	host := os.Getenv("DB_HOST")
+	if host == "" {
+		return ""
+	}
+	user := os.Getenv("DB_USER")
+	password := os.Getenv("DB_PASSWORD")
+	dbname := os.Getenv("DB_NAME")
+	port := os.Getenv("DB_PORT")
+	sslmode := os.Getenv("DB_SSLMODE")
+	if sslmode == "" {
+		sslmode = "disable"
+	}
+	return fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=%s TimeZone=Asia/Shanghai",
+		host, user, password, dbname, port, sslmode)
+}
+
+func InitDatabase() error {
+	dsn := resolvePostgresDSN()
+
+	var database *gorm.DB
+	var err error
+	usingPostgres := false
+	if dsn != "" {
+		database, err = gorm.Open(postgres.New(postgres.Config{
+			DSN:                  dsn,
+			PreferSimpleProtocol: true,
+		}), &gorm.Config{})
+		if err == nil {
+			usingPostgres = true
+		}
+	} else {
+		err = fmt.Errorf("no PostgreSQL connection string configured")
+	}
+
+	if err != nil {
+		if os.Getenv("VERCEL") != "" {
+			return fmt.Errorf("postgresql connection failed in Vercel environment: %w", err)
+		}
+		log.Println("PostgreSQL connection failed, falling back to SQLite for testing...")
+		database, err = fallbackSQLite()
+		if err != nil {
+			return fmt.Errorf("failed to connect to database: %w", err)
+		}
+	}
+
+	if sqlDB, err := database.DB(); err == nil {
+		sqlDB.SetMaxOpenConns(5)
+		sqlDB.SetMaxIdleConns(2)
+		sqlDB.SetConnMaxLifetime(5 * time.Minute)
+	}
+
+	shouldMigrate := !usingPostgres || os.Getenv("RUN_MIGRATIONS") == "true"
+	if usingPostgres && !shouldMigrate {
+		var tableCount int64
+		checkErr := database.Raw(`
+			SELECT count(*) FROM information_schema.tables
+			WHERE table_schema = CURRENT_SCHEMA()
+			AND table_type = 'BASE TABLE'
+			AND table_name IN (
+				'roles','permissions','role_permissions','users','livestocks','rfid_tags',
+				'health_records','vaccinations','breeding_records','feed_records',
+				'finances','weight_records','notifications','rfid_activities'
+			)
+		`).Scan(&tableCount).Error
+		if checkErr != nil || tableCount < 14 {
+			shouldMigrate = true
+		}
+	}
+
+	if shouldMigrate {
+		err = database.AutoMigrate(
+			&domain.Role{},
+			&domain.Permission{},
+			&domain.User{},
+			&domain.Livestock{},
+			&domain.RFIDTag{},
+			&domain.HealthRecord{},
+			&domain.Vaccination{},
+			&domain.BreedingRecord{},
+			&domain.FeedRecord{},
+			&domain.Finance{},
+			&domain.WeightRecord{},
+			&domain.Notification{},
+			&domain.RFIDActivity{},
+		)
+		if err != nil {
+			return fmt.Errorf("failed to migrate database: %w", err)
+		}
+	}
+
+	DB = database
+	if err := SeedDefaultUsers(database); err != nil {
+		return fmt.Errorf("failed to seed default users: %w", err)
+	}
+	log.Println("Database connection established and migrated successfully")
+	return nil
+}
+
+func EnsureDatabase() error {
+	if DB != nil {
+		return nil
+	}
+	dbMu.Lock()
+	defer dbMu.Unlock()
+	if DB != nil {
+		return nil
+	}
+	return InitDatabase()
+}
+
+func ConnectDatabase() {
+	if err := InitDatabase(); err != nil {
+		log.Fatal(err)
+	}
+}

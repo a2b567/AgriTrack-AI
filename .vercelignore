@@ -1,0 +1,6 @@
+.env.local
+.vercel
+backend/.env
+backend/agritrack.db
+frontend/node_modules
+frontend/dist

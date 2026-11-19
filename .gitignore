@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Production build outputs
+frontend/dist/
+dist/
+
+# Binaries & executables
+*.exe
+server.exe
+backend/server.exe
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+
+# Vercel CLI cache
+.vercel
+
+# Databases & local logs
+*.db
+*.db-journal
+*.log
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
