@@ -3,10 +3,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { User, Bell, Shield, MapPin, Building, Save } from "lucide-react"
+import { User, Bell, Shield, MapPin, Building, Save, Eye, EyeOff } from "lucide-react"
 
 export default function Settings() {
   const [activeTab, setActiveTab] = useState("profile")
+  const [showProfilePassword, setShowProfilePassword] = useState(false)
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [formData, setFormData] = useState({
     farmName: "AgriTrack Farm Ltd.",
     location: "123 Country Road, Farmland",
@@ -206,14 +210,24 @@ export default function Settings() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="password" className="dark:text-slate-300">Password</Label>
-                      <Input 
-                        id="password" 
-                        type="password"
-                        value={formData.password} 
-                        onChange={handleInputChange} 
-                        placeholder="Enter your password"
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
-                      />
+                      <div className="relative">
+                        <Input 
+                          id="password" 
+                          type={showProfilePassword ? "text" : "password"}
+                          value={formData.password} 
+                          onChange={handleInputChange} 
+                          placeholder="Enter your password"
+                          className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowProfilePassword(!showProfilePassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
+                          aria-label={showProfilePassword ? "Hide password" : "Show password"}
+                        >
+                          {showProfilePassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
@@ -310,14 +324,24 @@ export default function Settings() {
                   <h4 className="font-semibold text-slate-800 dark:text-slate-200">Change Email Address</h4>
                   <div className="space-y-2">
                     <Label className="dark:text-slate-300">Current Password</Label>
-                    <Input
-                      id="currentPassword"
-                      type="password"
-                      value={securityForm.currentPassword}
-                      onChange={handleSecurityInputChange}
-                      placeholder="••••••••"
-                      className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
-                    />
+                    <div className="relative">
+                      <Input
+                        id="currentPassword"
+                        type={showCurrentPassword ? "text" : "password"}
+                        value={securityForm.currentPassword}
+                        onChange={handleSecurityInputChange}
+                        placeholder="••••••••"
+                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
+                        aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+                      >
+                        {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label className="dark:text-slate-300">New Email Address</Label>
@@ -337,36 +361,66 @@ export default function Settings() {
                   <h4 className="font-semibold text-slate-800 dark:text-slate-200">Change Password</h4>
                   <div className="space-y-2">
                     <Label className="dark:text-slate-300">Current Password</Label>
-                    <Input
-                      id="currentPassword"
-                      type="password"
-                      value={securityForm.currentPassword}
-                      onChange={handleSecurityInputChange}
-                      placeholder="••••••••"
-                      className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
-                    />
+                    <div className="relative">
+                      <Input
+                        id="currentPassword"
+                        type={showCurrentPassword ? "text" : "password"}
+                        value={securityForm.currentPassword}
+                        onChange={handleSecurityInputChange}
+                        placeholder="••••••••"
+                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
+                        aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+                      >
+                        {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label className="dark:text-slate-300">New Password</Label>
-                    <Input
-                      id="newPassword"
-                      type="password"
-                      value={securityForm.newPassword}
-                      onChange={handleSecurityInputChange}
-                      placeholder="••••••••"
-                      className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
-                    />
+                    <div className="relative">
+                      <Input
+                        id="newPassword"
+                        type={showNewPassword ? "text" : "password"}
+                        value={securityForm.newPassword}
+                        onChange={handleSecurityInputChange}
+                        placeholder="••••••••"
+                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
+                        aria-label={showNewPassword ? "Hide password" : "Show password"}
+                      >
+                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label className="dark:text-slate-300">Confirm New Password</Label>
-                    <Input
-                      id="confirmPassword"
-                      type="password"
-                      value={securityForm.confirmPassword}
-                      onChange={handleSecurityInputChange}
-                      placeholder="••••••••"
-                      className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
-                    />
+                    <div className="relative">
+                      <Input
+                        id="confirmPassword"
+                        type={showConfirmPassword ? "text" : "password"}
+                        value={securityForm.confirmPassword}
+                        onChange={handleSecurityInputChange}
+                        placeholder="••••••••"
+                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
+                        aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                      >
+                        {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
                   </div>
                   <Button onClick={handlePasswordUpdate} type="button" className="bg-emerald-600 hover:bg-emerald-700 text-white w-full">Update Password</Button>
                 </div>
