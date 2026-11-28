@@ -197,12 +197,19 @@ export default function AIChatWidget() {
       </div>
 
       <div className="flex gap-2 border-t border-slate-700 bg-slate-950/80 p-4">
+        <label htmlFor="aiChatInput" className="sr-only">
+          Ask AgriTrack AI
+        </label>
         <input
+          id="aiChatInput"
+          name="aiChatInput"
           type="text"
+          autoComplete="off"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
           placeholder="Ask a question..."
+          aria-label="Ask a question"
           className="flex-1 rounded-full border border-emerald-500/40 bg-slate-900 px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-400 shadow-inner shadow-emerald-500/10 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
         />
         <Button onClick={handleSend} title="Send message" aria-label="Send message" className="h-11 w-11 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 p-0 text-white shadow-lg shadow-emerald-900/30 hover:from-emerald-400 hover:to-teal-400">

@@ -43,6 +43,7 @@ function RFIDScannerCard({
           <Input
             id="rfidInput"
             name="rfidInput"
+            autoComplete="off"
             autoFocus
             ref={inputRef}
             placeholder="Scan or type RFID number..."

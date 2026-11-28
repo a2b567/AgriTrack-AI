@@ -105,6 +105,7 @@ export default function LivestockPage() {
               <Input 
                 id="searchAnimals"
                 name="searchAnimals"
+                autoComplete="off"
                 aria-label="Search by ID or RFID"
                 placeholder="Search by ID or RFID..." 
                 className="pl-9 border-slate-300 bg-slate-50 text-slate-800 placeholder:text-slate-500 focus-visible:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400" 

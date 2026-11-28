@@ -76,6 +76,7 @@ export default function Login() {
               <Input 
                 id="email" 
                 type="email" 
+                autoComplete="email"
                 placeholder="farmer@agritrack.ai" 
                 className="h-12 bg-white/5 border-white/10 text-white placeholder:text-emerald-100/30 focus-visible:ring-emerald-500 focus-visible:border-emerald-500 transition-all rounded-xl pl-4"
                 {...register("email")} 
@@ -95,6 +96,7 @@ export default function Login() {
               <Input 
                 id="password" 
                 type={showPassword ? "text" : "password"} 
+                autoComplete="current-password"
                 placeholder="••••••••"
                 className={`h-12 bg-white/5 border-white/10 text-white placeholder:text-emerald-100/30 focus-visible:ring-emerald-500 focus-visible:border-emerald-500 transition-all rounded-xl pl-4 pr-11 ${!showPassword ? 'tracking-widest' : ''}`}
                 {...register("password")} 
