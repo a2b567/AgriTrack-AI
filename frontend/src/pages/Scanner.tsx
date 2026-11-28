@@ -37,13 +37,19 @@ function RFIDScannerCard({
       </CardHeader>
       <CardContent className="relative z-10 p-5 pt-0">
         <form onSubmit={handleRfidSubmit} className="space-y-4">
+          <Label htmlFor="rfidInput" className="sr-only">
+            RFID Tag Number
+          </Label>
           <Input
+            id="rfidInput"
+            name="rfidInput"
             autoFocus
             ref={inputRef}
             placeholder="Scan or type RFID number..."
             value={rfidInput}
             onChange={(e) => setRfidInput(e.target.value)}
             className="h-14 text-lg border border-emerald-200 bg-emerald-50 text-slate-900 placeholder:text-slate-500 focus-visible:ring-emerald-500 dark:border-emerald-500/40 dark:bg-slate-950/60 dark:text-white dark:placeholder:text-slate-400"
+            aria-label="Scan or type RFID number"
           />
           <Button
             type="submit"
@@ -224,8 +230,10 @@ export default function Scanner() {
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 p-5">
           <div className="space-y-2">
-            <Label className="text-slate-700 dark:text-slate-300">Action on Scan</Label>
+            <Label htmlFor="actionType" className="text-slate-700 dark:text-slate-300">Action on Scan</Label>
             <select 
+              id="actionType"
+              name="actionType"
               value={actionType}
               onChange={e => setActionType(e.target.value)}
               className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50"
@@ -242,8 +250,10 @@ export default function Scanner() {
           </div>
           {actionType !== 'profile' && (
             <div className="space-y-2">
-              <Label className="text-slate-700 dark:text-slate-300">Location</Label>
+              <Label htmlFor="location" className="text-slate-700 dark:text-slate-300">Location</Label>
               <select 
+                id="location"
+                name="location"
                 value={location}
                 onChange={e => setLocation(e.target.value)}
                 className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50"

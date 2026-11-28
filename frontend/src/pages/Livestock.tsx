@@ -102,7 +102,13 @@ export default function LivestockPage() {
           <div className="flex items-center gap-4">
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-              <Input placeholder="Search by ID or RFID..." className="pl-9 border-slate-300 bg-slate-50 text-slate-800 placeholder:text-slate-500 focus-visible:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400" />
+              <Input 
+                id="searchAnimals"
+                name="searchAnimals"
+                aria-label="Search by ID or RFID"
+                placeholder="Search by ID or RFID..." 
+                className="pl-9 border-slate-300 bg-slate-50 text-slate-800 placeholder:text-slate-500 focus-visible:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400" 
+              />
             </div>
             <Button variant="outline" className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white">Filter</Button>
           </div>
