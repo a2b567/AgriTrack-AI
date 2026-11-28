@@ -192,6 +192,7 @@ export default function LivestockPage() {
                   <Label htmlFor="species" className="text-slate-200">Species</Label>
                   <select
                     id="species"
+                    name="species"
                     value={formData.species}
                     onChange={handleInputChange as any}
                     required

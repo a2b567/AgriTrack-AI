@@ -174,6 +174,7 @@ export default function Finance() {
                 <Label htmlFor="type" className="dark:text-slate-300">Transaction Type</Label>
                 <select 
                   id="type" 
+                  name="type"
                   value={formData.type} 
                   onChange={handleInputChange} 
                   title="Transaction Type"

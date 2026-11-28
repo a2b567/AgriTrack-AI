@@ -39,7 +39,8 @@ export default function Settings() {
   }
 
   const handleSecurityInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSecurityForm({ ...securityForm, [e.target.id]: e.target.value })
+    const key = (e.target.name || e.target.id) as keyof typeof securityForm
+    setSecurityForm(prev => ({ ...prev, [key]: e.target.value }))
   }
 
   const toggleNotification = (key: keyof typeof notifications) => {
@@ -323,11 +324,13 @@ export default function Settings() {
                 <div className="space-y-4 max-w-md">
                   <h4 className="font-semibold text-slate-800 dark:text-slate-200">Change Email Address</h4>
                   <div className="space-y-2">
-                    <Label className="dark:text-slate-300">Current Password</Label>
+                    <Label htmlFor="securityCurrentPassword" className="dark:text-slate-300">Current Password</Label>
                     <div className="relative">
                       <Input
-                        id="currentPassword"
+                        id="securityCurrentPassword"
+                        name="currentPassword"
                         type={showCurrentPassword ? "text" : "password"}
+                        autoComplete="current-password"
                         value={securityForm.currentPassword}
                         onChange={handleSecurityInputChange}
                         placeholder="••••••••"
@@ -344,10 +347,12 @@ export default function Settings() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="dark:text-slate-300">New Email Address</Label>
+                    <Label htmlFor="securityEmail" className="dark:text-slate-300">New Email Address</Label>
                     <Input
-                      id="email"
+                      id="securityEmail"
+                      name="email"
                       type="email"
+                      autoComplete="email"
                       value={securityForm.email}
                       onChange={handleSecurityInputChange}
                       placeholder="new.email@example.com"
@@ -360,11 +365,13 @@ export default function Settings() {
                 <div className="border-t dark:border-slate-700 pt-6 space-y-4 max-w-md">
                   <h4 className="font-semibold text-slate-800 dark:text-slate-200">Change Password</h4>
                   <div className="space-y-2">
-                    <Label className="dark:text-slate-300">Current Password</Label>
+                    <Label htmlFor="passwordCurrent" className="dark:text-slate-300">Current Password</Label>
                     <div className="relative">
                       <Input
-                        id="currentPassword"
+                        id="passwordCurrent"
+                        name="currentPassword"
                         type={showCurrentPassword ? "text" : "password"}
+                        autoComplete="current-password"
                         value={securityForm.currentPassword}
                         onChange={handleSecurityInputChange}
                         placeholder="••••••••"
@@ -381,11 +388,13 @@ export default function Settings() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="dark:text-slate-300">New Password</Label>
+                    <Label htmlFor="newPassword" className="dark:text-slate-300">New Password</Label>
                     <div className="relative">
                       <Input
                         id="newPassword"
+                        name="newPassword"
                         type={showNewPassword ? "text" : "password"}
+                        autoComplete="new-password"
                         value={securityForm.newPassword}
                         onChange={handleSecurityInputChange}
                         placeholder="••••••••"
@@ -402,11 +411,13 @@ export default function Settings() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="dark:text-slate-300">Confirm New Password</Label>
+                    <Label htmlFor="confirmPassword" className="dark:text-slate-300">Confirm New Password</Label>
                     <div className="relative">
                       <Input
                         id="confirmPassword"
+                        name="confirmPassword"
                         type={showConfirmPassword ? "text" : "password"}
+                        autoComplete="new-password"
                         value={securityForm.confirmPassword}
                         onChange={handleSecurityInputChange}
                         placeholder="••••••••"

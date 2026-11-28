@@ -139,9 +139,12 @@ export default function Vaccinations() {
                 <Label htmlFor="vaccine_type" className="text-slate-200">Category</Label>
                 <select
                   id="vaccine_type"
+                  name="vaccine_type"
                   value={formData.vaccine_type}
                   onChange={(e) => setFormData({ ...formData, vaccine_type: e.target.value })}
                   required
+                  title="Vaccine Category"
+                  aria-label="Select Category"
                   className="w-full rounded-md border border-slate-600 bg-slate-800 p-2 text-sm text-white outline-none focus:ring-2 focus:ring-emerald-500"
                 >
                   <option value="" disabled className="bg-slate-800">Select category</option>

@@ -344,9 +344,12 @@ export default function LivestockProfile() {
                 <Label htmlFor="health_status">Status</Label>
                 <select 
                   id="health_status" 
+                  name="health_status"
                   value={editFormData.health_status} 
                   onChange={(e) => setEditFormData({ ...editFormData, health_status: e.target.value })} 
                   required 
+                  title="Health Status"
+                  aria-label="Select Health Status"
                   className="w-full border-slate-200 dark:border-slate-600 border rounded-md p-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none dark:bg-slate-700 dark:text-white"
                 >
                   <option value="Healthy">Healthy</option>
