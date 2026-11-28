@@ -29,9 +29,15 @@ export default function Login() {
       localStorage.setItem("token", response.data.token)
       localStorage.setItem("user", JSON.stringify(response.data.user))
       navigate("/dashboard")
-    } catch (error) {
+    } catch (error: any) {
       console.error("Login failed", error)
-      alert("Invalid email or password")
+      if (error.response?.status === 401 || error.response?.status === 400) {
+        alert(error.response?.data?.error || "Invalid email or password")
+      } else if (error.response?.data?.error) {
+        alert(`Server Error: ${error.response.data.error}`)
+      } else {
+        alert("Failed to connect to the server or database. Please try again.")
+      }
     }
   }
 
