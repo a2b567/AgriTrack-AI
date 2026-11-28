@@ -105,6 +105,197 @@ livestock-management/
 
 ---
 
+## 🗄️ Database Architecture & Entity Relationship Diagram (ERD)
+
+The database schema is managed via GORM Auto-Migration and hosted on **Supabase PostgreSQL** (with an automatic SQLite fallback for isolated local testing). The diagram below illustrates all 14 core database tables, primary/foreign key relationships, and cardinalities:
+
+```mermaid
+erDiagram
+    ROLES ||--o{ ROLE_PERMISSIONS : "defines"
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : "assigned"
+    ROLES ||--o{ USERS : "assigned_to"
+
+    USERS ||--o{ HEALTH_RECORDS : "veterinarian"
+    USERS ||--o{ VACCINATIONS : "administered_by"
+
+    LIVESTOCK ||--o{ RFID_TAGS : "identified_by"
+    LIVESTOCK ||--o{ HEALTH_RECORDS : "diagnosed_in"
+    LIVESTOCK ||--o{ VACCINATIONS : "vaccinated_in"
+    LIVESTOCK ||--o{ WEIGHT_RECORDS : "tracked_in"
+    LIVESTOCK ||--o{ RFID_ACTIVITIES : "scanned_in"
+    LIVESTOCK ||--o{ BREEDING_RECORDS : "female_parent"
+    LIVESTOCK |o--o{ BREEDING_RECORDS : "male_parent"
+
+    ROLES {
+        uint id PK
+        string name UK
+        string description
+        datetime created_at
+        datetime updated_at
+    }
+
+    PERMISSIONS {
+        uint id PK
+        string name UK
+        string description
+        datetime created_at
+        datetime updated_at
+    }
+
+    ROLE_PERMISSIONS {
+        uint role_id FK
+        uint permission_id FK
+    }
+
+    USERS {
+        uint id PK
+        string first_name
+        string last_name
+        string email UK
+        string password_hash
+        uint role_id FK
+        datetime created_at
+        datetime updated_at
+    }
+
+    LIVESTOCK {
+        uint id PK
+        string animal_code UK
+        string rfid_number UK
+        string barcode_number UK
+        string animal_name
+        string species
+        string breed
+        string gender
+        date birth_date
+        float weight
+        string color
+        string health_status
+        string breeding_status
+        string vaccination_status
+        string parent_information
+        date registration_date
+        text notes
+        string image_url
+        datetime created_at
+        datetime updated_at
+    }
+
+    RFID_TAGS {
+        uint id PK
+        uint animal_id FK
+        string rfid_number UK
+        datetime assigned_at
+        string status
+        datetime created_at
+        datetime updated_at
+    }
+
+    HEALTH_RECORDS {
+        uint id PK
+        uint animal_id FK
+        string diagnosis
+        string symptoms
+        string treatment
+        uint veterinarian_id FK
+        date treatment_date
+        text notes
+        datetime created_at
+        datetime updated_at
+    }
+
+    VACCINATIONS {
+        uint id PK
+        uint animal_id FK
+        string vaccine_name
+        string vaccine_type
+        float cost
+        date date_given
+        date next_due_date
+        uint veterinarian_id FK
+        text notes
+        datetime created_at
+        datetime updated_at
+    }
+
+    BREEDING_RECORDS {
+        uint id PK
+        uint female_animal_id FK
+        uint male_animal_id FK
+        date breeding_date
+        string pregnancy_status
+        date expected_birth_date
+        date actual_birth_date
+        text notes
+        datetime created_at
+        datetime updated_at
+    }
+
+    WEIGHT_RECORDS {
+        uint id PK
+        uint animal_id FK
+        float weight_kg
+        date date
+        datetime created_at
+        datetime updated_at
+    }
+
+    RFID_ACTIVITIES {
+        uint id PK
+        uint animal_id FK
+        string rfid_number
+        string activity_type
+        string location
+        datetime timestamp
+    }
+
+    FEED_RECORDS {
+        uint id PK
+        string feed_type
+        float quantity
+        string supplier
+        float cost
+        int estimated_days
+        date date_recorded
+        text notes
+        datetime created_at
+        datetime updated_at
+    }
+
+    FINANCES {
+        uint id PK
+        string type
+        string category
+        float amount
+        string description
+        date date
+        datetime created_at
+        datetime updated_at
+    }
+
+    NOTIFICATIONS {
+        uint id PK
+        string title
+        string message
+        boolean is_read
+        datetime created_at
+    }
+```
+
+### Relational Schema Overview
+1. **Security & RBAC:** `ROLES` and `PERMISSIONS` utilize a many-to-many junction table (`role_permissions`). Each `USER` is mapped to a specific `ROLE`.
+2. **Livestock Core Hub:** `LIVESTOCK` acts as the primary operational entity:
+   * **Hardware RFID Tracking:** `RFID_TAGS` (hardware wand mapping) and `RFID_ACTIVITIES` (time-stamped gate/barn scanning events).
+   * **Health & Vaccinations:** `HEALTH_RECORDS` and `VACCINATIONS` with optional links to `USERS` (veterinarians).
+   * **Breeding & Lineage:** `BREEDING_RECORDS` links dam (`female_animal_id`) and sire (`male_animal_id`) with expected calving/birthing dates.
+   * **Biometrics:** Sequential `WEIGHT_RECORDS` for animal growth charts.
+3. **Farm Operations & Ledger:**
+   * `FEED_RECORDS`: Tracks feed stockpiles, consumption estimates, and purchase costs.
+   * `FINANCES`: Double-entry style financial logs (categorized farm income and expenditures).
+   * `NOTIFICATIONS`: System reminders, health alerts, and task broadcasts.
+
+---
+
 ## ⚙️ Getting Started Locally
 
 ### Prerequisites
