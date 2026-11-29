@@ -137,6 +137,8 @@ func NewRouter(serveStatic bool) *gin.Engine {
 		{
 			breedingRoutes.POST("/", breedingHandler.Create)
 			breedingRoutes.GET("/", breedingHandler.GetAll)
+			breedingRoutes.PUT("/:id", breedingHandler.Update)
+			breedingRoutes.DELETE("/:id", breedingHandler.Delete)
 		}
 
 		// Feed Routes

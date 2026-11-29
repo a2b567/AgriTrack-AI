@@ -19,6 +19,14 @@ func (r *BreedingRepository) Create(b *domain.BreedingRecord) error {
 
 func (r *BreedingRepository) GetAll() ([]domain.BreedingRecord, error) {
 	var records []domain.BreedingRecord
-	err := r.db.Preload("Female").Find(&records).Error
+	err := r.db.Preload("Female").Preload("Male").Order("breeding_date DESC, created_at DESC").Find(&records).Error
 	return records, err
+}
+
+func (r *BreedingRepository) Update(b *domain.BreedingRecord) error {
+	return r.db.Save(b).Error
+}
+
+func (r *BreedingRepository) Delete(id uint) error {
+	return r.db.Unscoped().Delete(&domain.BreedingRecord{}, id).Error
 }

@@ -20,3 +20,11 @@ func (s *BreedingService) CreateRecord(b *domain.BreedingRecord) error {
 func (s *BreedingService) GetAllRecords() ([]domain.BreedingRecord, error) {
 	return s.repo.GetAll()
 }
+
+func (s *BreedingService) UpdateRecord(b *domain.BreedingRecord) error {
+	return s.repo.Update(b)
+}
+
+func (s *BreedingService) DeleteRecord(id uint) error {
+	return s.repo.Delete(id)
+}
