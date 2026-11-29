@@ -5,8 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { ScanBarcode, Radio, Loader2, X, Activity } from "lucide-react"
+import { ScanBarcode, Radio, Loader2, X, Activity, Zap } from "lucide-react"
 import { Html5Qrcode } from "html5-qrcode"
+import {
+  FAST_SCAN_CONFIG,
+  FAST_CAMERA_CONSTRAINTS,
+  playScanSuccessSound,
+  triggerHapticFeedback,
+} from "@/lib/scannerUtils"
 
 function RFIDScannerCard({
   rfidInput,
@@ -68,9 +74,15 @@ function RFIDScannerCard({
 function QRScannerCard({
   isCameraOpen,
   setIsCameraOpen,
+  torchSupported,
+  isTorchOn,
+  toggleTorch,
 }: {
   isCameraOpen: boolean
   setIsCameraOpen: (value: boolean) => void
+  torchSupported: boolean
+  isTorchOn: boolean
+  toggleTorch: () => void
 }) {
   return (
     <Card className="relative overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-[0_0_0_1px_rgba(59,130,246,0.06),0_18px_40px_rgba(15,23,42,0.08)] dark:border-blue-500/30 dark:bg-slate-900 dark:shadow-[0_0_0_1px_rgba(59,130,246,0.1),0_18px_40px_rgba(2,6,23,0.35)]">
@@ -83,7 +95,7 @@ function QRScannerCard({
           QR & Barcode Scanner
         </CardTitle>
         <CardDescription className="text-slate-600 dark:text-slate-400">
-          Use your device camera to scan a printed QR code or Barcode.
+          High-speed motion scanner for restless animals. Point at ear tag QR or barcode.
         </CardDescription>
       </CardHeader>
       <CardContent className="relative z-10 flex flex-col items-center justify-center py-8 px-5">
@@ -91,10 +103,10 @@ function QRScannerCard({
           <ScanBarcode size={48} />
         </div>
         <Button
-          className="w-full bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-900/15 dark:shadow-blue-950/30"
+          className="w-full bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-900/15 dark:shadow-blue-950/30 font-semibold"
           onClick={() => setIsCameraOpen(true)}
         >
-          Open Camera
+          Open High-Speed Camera
         </Button>
       </CardContent>
 
@@ -102,23 +114,48 @@ function QRScannerCard({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200 relative">
             <div className="flex justify-between items-center p-4 border-b dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-              <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                <ScanBarcode className="text-blue-600" />
-                Scan QR or Barcode
-              </h3>
-              <button
-                onClick={() => setIsCameraOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 bg-white dark:bg-slate-800 rounded-md shadow-sm border dark:border-slate-700"
-                title="Close"
-              >
-                <X size={20} />
-              </button>
+              <div>
+                <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2 text-sm sm:text-base">
+                  <ScanBarcode className="text-blue-600 h-5 w-5" />
+                  Scan Animal Ear Tag (QR / Barcode)
+                </h3>
+                <div className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  High-Speed 25 FPS Motion Tracking Active
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {torchSupported && (
+                  <button
+                    type="button"
+                    onClick={toggleTorch}
+                    className={`p-2 rounded-lg border transition-colors ${
+                      isTorchOn
+                        ? "bg-amber-500/20 border-amber-500 text-amber-400"
+                        : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                    title={isTorchOn ? "Turn off Flashlight" : "Turn on Flashlight"}
+                  >
+                    <Zap className={`h-4 w-4 ${isTorchOn ? "fill-amber-400" : ""}`} />
+                  </button>
+                )}
+                <button
+                  onClick={() => setIsCameraOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1.5 bg-white dark:bg-slate-800 rounded-lg shadow-sm border dark:border-slate-700 transition-colors"
+                  title="Close"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
             <div className="p-4 bg-black">
-              <div id="reader" className="w-full rounded-lg overflow-hidden bg-black text-white"></div>
+              <div id="reader" className="w-full rounded-xl overflow-hidden bg-black text-white"></div>
             </div>
-            <div className="p-4 text-center text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border-t dark:border-slate-700">
-              Center the QR code inside the frame to scan automatically.
+            <div className="p-3 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border-t dark:border-slate-700">
+              Mabilis na pag-scan kahit malikot ang hayop. Tutok lang sa ear tag (QR / Barcode).
             </div>
           </div>
         </div>
@@ -135,6 +172,9 @@ export default function Scanner() {
   
   const [isScanning, setIsScanning] = useState(false)
   const [isCameraOpen, setIsCameraOpen] = useState(false)
+  const [isTorchOn, setIsTorchOn] = useState(false)
+  const [torchSupported, setTorchSupported] = useState(false)
+  const scannerRef = useRef<Html5Qrcode | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -142,40 +182,111 @@ export default function Scanner() {
   }, [])
 
   useEffect(() => {
-    let html5QrCode: Html5Qrcode | null = null;
-
-    if (isCameraOpen) {
-      html5QrCode = new Html5Qrcode("reader")
-      
-      const startScanner = async () => {
-        try {
-          await html5QrCode?.start(
-            { facingMode: "environment" },
-            { fps: 10, qrbox: { width: 250, height: 250 } },
-            (decodedText) => {
-              html5QrCode?.stop().then(() => {
-                html5QrCode?.clear()
-                setIsCameraOpen(false)
-                setRfidInput(decodedText)
-                processScan(decodedText)
-              }).catch(console.error)
-            },
-            () => {}
-          )
-        } catch (err) {
-          console.error("Error starting camera:", err)
-        }
+    if (!isCameraOpen) {
+      if (scannerRef.current) {
+        scannerRef.current
+          .stop()
+          .catch(() => {})
+          .then(() => {
+            scannerRef.current = null
+            setIsTorchOn(false)
+            setTorchSupported(false)
+          })
       }
-
-      startScanner()
+      return
     }
 
-    return () => {
+    const html5QrCode = new Html5Qrcode("reader", {
+      experimentalFeatures: {
+        useBarCodeDetectorIfSupported: true, // Native Android GPU hardware acceleration
+      },
+      verbose: false,
+    })
+    scannerRef.current = html5QrCode
+
+    const onScanSuccess = (decodedText: string) => {
+      playScanSuccessSound()
+      triggerHapticFeedback()
       if (html5QrCode && html5QrCode.isScanning) {
-        html5QrCode.stop().then(() => html5QrCode?.clear()).catch(console.error)
+        html5QrCode
+          .stop()
+          .then(() => {
+            html5QrCode.clear()
+            scannerRef.current = null
+            setIsTorchOn(false)
+            setTorchSupported(false)
+            setIsCameraOpen(false)
+            setRfidInput(decodedText)
+            processScan(decodedText)
+          })
+          .catch(() => {
+            scannerRef.current = null
+            setIsTorchOn(false)
+            setTorchSupported(false)
+            setIsCameraOpen(false)
+            setRfidInput(decodedText)
+            processScan(decodedText)
+          })
+      } else {
+        setIsCameraOpen(false)
+        setRfidInput(decodedText)
+        processScan(decodedText)
+      }
+    }
+
+    html5QrCode
+      .start(
+        FAST_CAMERA_CONSTRAINTS,
+        FAST_SCAN_CONFIG,
+        onScanSuccess,
+        () => {}
+      )
+      .then(() => {
+        try {
+          const capabilities = html5QrCode.getRunningTrackCapabilities?.() as any
+          if (capabilities && capabilities.torch) {
+            setTorchSupported(true)
+          }
+        } catch {}
+      })
+      .catch((err) => {
+        console.warn("HD camera constraints unavailable, falling back:", err)
+        html5QrCode
+          .start(
+            { facingMode: "environment" },
+            FAST_SCAN_CONFIG,
+            onScanSuccess,
+            () => {}
+          )
+          .catch((err2) => console.error("Camera start failed:", err2))
+      })
+
+    return () => {
+      if (scannerRef.current) {
+        scannerRef.current
+          .stop()
+          .catch(() => {})
+          .then(() => {
+            scannerRef.current = null
+            setIsTorchOn(false)
+            setTorchSupported(false)
+          })
       }
     }
   }, [isCameraOpen])
+
+  const toggleTorch = async () => {
+    try {
+      if (!scannerRef.current) return
+      const nextTorch = !isTorchOn
+      await scannerRef.current.applyVideoConstraints({
+        advanced: [{ torch: nextTorch } as any],
+      })
+      setIsTorchOn(nextTorch)
+    } catch (err) {
+      console.error("Torch error:", err)
+    }
+  }
 
   const processScan = async (rfid: string) => {
     if (!rfid.trim()) return
@@ -287,6 +398,9 @@ export default function Scanner() {
         <QRScannerCard
           isCameraOpen={isCameraOpen}
           setIsCameraOpen={setIsCameraOpen}
+          torchSupported={torchSupported}
+          isTorchOn={isTorchOn}
+          toggleTorch={toggleTorch}
         />
       </div>
     </div>

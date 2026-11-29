@@ -19,6 +19,7 @@ import {
   Sparkles,
   ShieldCheck,
   RotateCcw,
+  Zap,
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -26,6 +27,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Html5Qrcode } from "html5-qrcode"
 import { calculateAge, getStatusBadgeClass } from "@/lib/livestockUtils"
+import {
+  FAST_SCAN_CONFIG,
+  FAST_CAMERA_CONSTRAINTS,
+  playScanSuccessSound,
+  triggerHapticFeedback,
+} from "@/lib/scannerUtils"
 
 export interface AnimalOption {
   id: number
@@ -122,8 +129,10 @@ export default function Vaccinations() {
   const [isSearchingTag, setIsSearchingTag] = useState(false)
   const [scanMessage, setScanMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
-  // Camera Scanner Modal
+  // Camera Scanner Modal & Torch
   const [isCameraOpen, setIsCameraOpen] = useState(false)
+  const [isTorchOn, setIsTorchOn] = useState(false)
+  const [torchSupported, setTorchSupported] = useState(false)
   const scannerRef = useRef<Html5Qrcode | null>(null)
 
   // Form State
@@ -190,7 +199,7 @@ export default function Vaccinations() {
     fetchData()
   }, [])
 
-  // Camera Scanner Handler
+  // High-Speed Camera Scanner Handler (Accurate & Fast even with moving animals)
   useEffect(() => {
     if (!isCameraOpen) {
       if (scannerRef.current) {
@@ -199,26 +208,53 @@ export default function Vaccinations() {
           .catch(() => {})
           .then(() => {
             scannerRef.current = null
+            setIsTorchOn(false)
+            setTorchSupported(false)
           })
       }
       return
     }
 
-    const html5QrCode = new Html5Qrcode("reader-camera")
+    const html5QrCode = new Html5Qrcode("reader-camera", {
+      experimentalFeatures: {
+        useBarCodeDetectorIfSupported: true, // Native Android GPU barcode acceleration!
+      },
+      verbose: false,
+    })
     scannerRef.current = html5QrCode
+
+    const onScanSuccess = (decodedText: string) => {
+      playScanSuccessSound()
+      triggerHapticFeedback()
+      handleTagLookup(decodedText, true) // auto-open modal on camera match!
+      setIsCameraOpen(false)
+    }
 
     html5QrCode
       .start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        (decodedText) => {
-          handleTagLookup(decodedText, true) // auto-open modal on camera match!
-          setIsCameraOpen(false)
-        },
+        FAST_CAMERA_CONSTRAINTS,
+        FAST_SCAN_CONFIG,
+        onScanSuccess,
         () => {}
       )
+      .then(() => {
+        try {
+          const capabilities = html5QrCode.getRunningTrackCapabilities?.() as any
+          if (capabilities && capabilities.torch) {
+            setTorchSupported(true)
+          }
+        } catch {}
+      })
       .catch((err) => {
-        console.error("Camera scan error:", err)
+        console.warn("HD camera constraints unavailable, falling back to basic camera:", err)
+        html5QrCode
+          .start(
+            { facingMode: "environment" },
+            FAST_SCAN_CONFIG,
+            onScanSuccess,
+            () => {}
+          )
+          .catch((err2) => console.error("Camera start failed:", err2))
       })
 
     return () => {
@@ -227,6 +263,19 @@ export default function Vaccinations() {
       }
     }
   }, [isCameraOpen, animals])
+
+  const toggleTorch = async () => {
+    try {
+      if (!scannerRef.current) return
+      const nextTorch = !isTorchOn
+      await scannerRef.current.applyVideoConstraints({
+        advanced: [{ torch: nextTorch } as any],
+      })
+      setIsTorchOn(nextTorch)
+    } catch (err) {
+      console.error("Torch error:", err)
+    }
+  }
 
   // Lookup animal by RFID, barcode, or code, and optionally pop up the treatment modal
   const handleTagLookup = (query: string, autoOpenModal = true) => {
@@ -1252,22 +1301,48 @@ export default function Vaccinations() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="relative w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
             <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Camera className="h-5 w-5 text-indigo-500" />
-                Scan Animal Ear Tag (QR / Barcode)
-              </h3>
-              <button
-                onClick={() => setIsCameraOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2 text-sm sm:text-base">
+                  <Camera className="h-5 w-5 text-indigo-500" />
+                  Scan Animal Ear Tag (QR / Barcode)
+                </h3>
+                <div className="flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  High-Speed 25 FPS Motion Tracking Active
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {torchSupported && (
+                  <button
+                    type="button"
+                    onClick={toggleTorch}
+                    className={`p-2 rounded-lg border transition-colors ${
+                      isTorchOn
+                        ? "bg-amber-500/20 border-amber-500 text-amber-400"
+                        : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                    title={isTorchOn ? "Turn off Flashlight" : "Turn on Flashlight"}
+                  >
+                    <Zap className={`h-4 w-4 ${isTorchOn ? "fill-amber-400" : ""}`} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsCameraOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
             <div className="p-4 bg-black">
               <div id="reader-camera" className="w-full rounded-xl overflow-hidden bg-black text-white"></div>
             </div>
             <div className="p-3 bg-slate-50 dark:bg-slate-950 text-center text-xs text-slate-500 dark:text-slate-400">
-              Point your camera at the animal ear tag QR or barcode. It will automatically verify the animal record.
+              Mabilis na pag-scan kahit malikot ang hayop. Tutok lang sa ear tag (QR / Barcode) para awtomatikong lumabas ang record ng hayop.
             </div>
           </div>
         </div>
