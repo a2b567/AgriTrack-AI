@@ -17,9 +17,12 @@ type MedicineStock struct {
 	Supplier    string         `json:"supplier"`
 	BatchNumber string         `json:"batch_number"`
 	ExpiryDate  *time.Time     `json:"expiry_date"`
-	Location    string         `json:"location"`
-	Notes       string         `json:"notes"`
-	CreatedAt   time.Time      `json:"created_at"`
+	Location     string         `json:"location"`
+	Notes        string         `json:"notes"`
+	DosageAmount float64        `gorm:"default:0" json:"dosage_amount"`
+	DosageWeight float64        `gorm:"default:0" json:"dosage_weight"`
+	DosageUnit   string         `gorm:"default:'ml'" json:"dosage_unit"`
+	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
 }

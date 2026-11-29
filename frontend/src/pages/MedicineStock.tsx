@@ -18,11 +18,18 @@ import {
   MinusCircle,
   Loader2,
   Filter,
+  Scale,
+  Sparkles,
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  parseDosageRule,
+  stripDosageTag,
+  buildNotesWithDosage,
+} from "@/lib/dosageUtils"
 
 export interface MedicineItem {
   id: number
@@ -37,6 +44,9 @@ export interface MedicineItem {
   expiry_date?: string | null
   location: string
   notes: string
+  dosage_amount?: number
+  dosage_weight?: number
+  dosage_unit?: string
   created_at?: string
   updated_at?: string
 }
@@ -94,6 +104,13 @@ export default function MedicineStock() {
     notes: "",
   })
 
+  // Dosage Rule State (hal. kada 10kg, 0.5ml)
+  const [dosageConfig, setDosageConfig] = useState({
+    amount: "",
+    unit: "ml",
+    weight: "",
+  })
+
   const fetchMedicines = async () => {
     try {
       setLoading(true)
@@ -125,11 +142,22 @@ export default function MedicineStock() {
       location: "Medicine Cabinet A",
       notes: "",
     })
+    setDosageConfig({
+      amount: "",
+      unit: "ml",
+      weight: "",
+    })
     setShowModal(true)
   }
 
   const handleOpenEditModal = (item: MedicineItem) => {
     setEditingItem(item)
+    const rule = parseDosageRule(item.notes, item.dosage_amount, item.dosage_weight, item.dosage_unit)
+    setDosageConfig({
+      amount: rule ? rule.amount.toString() : "",
+      unit: rule ? rule.unit : "ml",
+      weight: rule ? rule.weight.toString() : "",
+    })
     setFormData({
       item_name: item.item_name || "",
       category: item.category || "Antibiotics",
@@ -141,7 +169,7 @@ export default function MedicineStock() {
       batch_number: item.batch_number || "",
       expiry_date: item.expiry_date ? item.expiry_date.split("T")[0] : "",
       location: item.location || "Medicine Cabinet A",
-      notes: item.notes || "",
+      notes: stripDosageTag(item.notes),
     })
     setShowModal(true)
   }
@@ -155,6 +183,15 @@ export default function MedicineStock() {
 
     try {
       setSubmitting(true)
+      const parsedAmount = dosageConfig.amount ? parseFloat(dosageConfig.amount) : 0
+      const parsedWeight = dosageConfig.weight ? parseFloat(dosageConfig.weight) : 0
+      const notesWithDosage = buildNotesWithDosage(
+        parsedAmount > 0 ? parsedAmount : null,
+        dosageConfig.unit,
+        parsedWeight > 0 ? parsedWeight : null,
+        formData.notes
+      )
+
       const payload: any = {
         item_name: formData.item_name.trim(),
         category: formData.category,
@@ -165,7 +202,10 @@ export default function MedicineStock() {
         supplier: formData.supplier.trim(),
         batch_number: formData.batch_number.trim(),
         location: formData.location.trim(),
-        notes: formData.notes.trim(),
+        notes: notesWithDosage.trim(),
+        dosage_amount: parsedAmount > 0 ? parsedAmount : 0,
+        dosage_weight: parsedWeight > 0 ? parsedWeight : 0,
+        dosage_unit: dosageConfig.unit || "ml",
       }
 
       if (formData.expiry_date) {
@@ -595,9 +635,23 @@ export default function MedicineStock() {
                               </div>
                               {item.notes && (
                                 <p className="text-[11px] text-slate-400 italic line-clamp-1 mt-0.5">
-                                  {item.notes}
+                                  {stripDosageTag(item.notes)}
                                 </p>
                               )}
+                              {(() => {
+                                const rule = parseDosageRule(item.notes, item.dosage_amount, item.dosage_weight, item.dosage_unit)
+                                if (rule) {
+                                  return (
+                                    <div className="mt-1 flex items-center gap-1">
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
+                                        <Scale className="h-3 w-3 text-indigo-500" />
+                                        Dosis: {rule.amount} {rule.unit} kada {rule.weight} kg
+                                      </span>
+                                    </div>
+                                  )
+                                }
+                                return null
+                              })()}
                             </div>
                           </div>
                         </td>
@@ -915,6 +969,91 @@ export default function MedicineStock() {
                     className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
                   />
                 </div>
+              </div>
+
+              {/* Weight-Based Dosage Rule (Kalkulasyon ng Dosis kada Timbang) */}
+              <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/50 dark:bg-indigo-950/20 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold text-indigo-950 dark:text-indigo-300 uppercase tracking-wide flex items-center gap-1.5">
+                    <Scale className="h-4 w-4 text-indigo-500" />
+                    Patakaran sa Dosis ayon sa Timbang (Weight-Based Dosage Rule)
+                  </Label>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Hal. Kada 10 kg, 0.5 ml
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div className="space-y-1">
+                    <Label htmlFor="dosage_amount" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Dosis (Amount)
+                    </Label>
+                    <Input
+                      id="dosage_amount"
+                      name="dosage_amount"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="e.g. 0.5"
+                      value={dosageConfig.amount}
+                      onChange={(e) => setDosageConfig({ ...dosageConfig, amount: e.target.value })}
+                      className="bg-white dark:bg-slate-900 h-10 rounded-xl font-bold"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="dosage_unit" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Yunit
+                    </Label>
+                    <select
+                      id="dosage_unit"
+                      name="dosage_unit"
+                      value={dosageConfig.unit}
+                      onChange={(e) => setDosageConfig({ ...dosageConfig, unit: e.target.value })}
+                      className="flex h-10 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    >
+                      <option value="ml">ml (milliliter)</option>
+                      <option value="dose">dose</option>
+                      <option value="tablet">tablet</option>
+                      <option value="vial">vial</option>
+                      <option value="mg">mg</option>
+                      <option value="g">g</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="dosage_weight" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Bawat Ilang Kilo (Body Weight)
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="dosage_weight"
+                        name="dosage_weight"
+                        type="number"
+                        step="1"
+                        min="1"
+                        placeholder="e.g. 10"
+                        value={dosageConfig.weight}
+                        onChange={(e) => setDosageConfig({ ...dosageConfig, weight: e.target.value })}
+                        className="bg-white dark:bg-slate-900 h-10 rounded-xl font-bold pr-8"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">kg</span>
+                    </div>
+                  </div>
+                </div>
+
+                {dosageConfig.amount && dosageConfig.weight && parseFloat(dosageConfig.weight) > 0 ? (
+                  <div className="p-2.5 rounded-lg bg-indigo-100/70 dark:bg-indigo-900/30 text-indigo-900 dark:text-indigo-200 text-xs flex items-center gap-2 border border-indigo-200 dark:border-indigo-800/40">
+                    <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <span>
+                      <strong>Aktibong Patakaran:</strong> Magbibigay ng <strong>{dosageConfig.amount} {dosageConfig.unit}</strong> kada <strong>{dosageConfig.weight} kg</strong> ng hayop. Halimbawa: ang <strong>50 kg</strong> na baka ay makakakuha ng <strong>{((50 / parseFloat(dosageConfig.weight)) * parseFloat(dosageConfig.amount)).toFixed(2)} {dosageConfig.unit}</strong>.
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    💡 <em>Opsiyonal: Kapag nilagyan mo ito, awtomatikong kakalkulahin at irerekomenda ng system ang tamang dosis batay sa timbang ng hayop kapag nag-administer sa Medical & Health.</em>
+                  </p>
+                )}
               </div>
 
               {/* Notes */}

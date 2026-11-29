@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Zap,
   AlertCircle,
+  Scale,
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -34,6 +35,7 @@ import {
   triggerHapticFeedback,
   safeStopScanner,
 } from "@/lib/scannerUtils"
+import { parseDosageRule, calculateDoseFromWeight } from "@/lib/dosageUtils"
 
 export interface AnimalOption {
   id: number
@@ -61,6 +63,10 @@ export interface MedicineStockOption {
   cost_per_unit: number
   supplier?: string
   location?: string
+  notes?: string
+  dosage_amount?: number
+  dosage_weight?: number
+  dosage_unit?: string
 }
 
 export interface VaccinationRecord {
@@ -338,18 +344,49 @@ export default function Vaccinations() {
 
     const med = medicines.find((m) => m.id === parseInt(medicineId))
     if (med) {
-      const doseNum = parseFloat(formData.dose) || 1
+      let doseVal = formData.dose || "1"
+      let doseUnitVal = med.unit || "unit"
+
+      // Check if medicine has weight-based dosage rule (e.g. kada 10kg, 0.5ml)
+      const rule = parseDosageRule(med.notes, med.dosage_amount, med.dosage_weight, med.dosage_unit)
+      if (rule) {
+        doseUnitVal = rule.unit
+        if (scannedAnimal?.weight && scannedAnimal.weight > 0) {
+          const rec = calculateDoseFromWeight(scannedAnimal.weight, rule)
+          doseVal = rec.formattedDose
+        } else {
+          doseVal = rule.amount.toString()
+        }
+      }
+
+      const doseNum = parseFloat(doseVal) || 1
       const totalCost = (med.cost_per_unit || 0) * doseNum
       setFormData((prev) => ({
         ...prev,
         medicine_id: medicineId,
         vaccine_name: med.item_name,
         vaccine_type: med.category,
-        dose_unit: med.unit || "unit",
+        dose: doseVal,
+        dose_unit: doseUnitVal,
         cost: totalCost.toFixed(2),
       }))
     }
   }
+
+  // Auto-calculate dose if medicine is already selected when animal changes
+  useEffect(() => {
+    if (selectedMed && scannedAnimal?.weight && scannedAnimal.weight > 0) {
+      const rule = parseDosageRule(selectedMed.notes, selectedMed.dosage_amount, selectedMed.dosage_weight, selectedMed.dosage_unit)
+      if (rule) {
+        const rec = calculateDoseFromWeight(scannedAnimal.weight, rule)
+        setFormData((prev) => ({
+          ...prev,
+          dose: rec.formattedDose,
+          dose_unit: rec.unit,
+        }))
+      }
+    }
+  }, [scannedAnimal?.id, scannedAnimal?.weight])
 
   // Handle Dose Change
   const handleDoseChange = (doseVal: string) => {
@@ -1170,13 +1207,72 @@ export default function Vaccinations() {
                     className="flex h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                   >
                     <option value="">-- Pumili mula sa Medicine Stock Inventory --</option>
-                    {medicines.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        [{m.category}] {m.item_name} — In Stock: {m.quantity} {m.unit} (₱{m.cost_per_unit}/unit)
-                      </option>
-                    ))}
+                    {medicines.map((m) => {
+                      const rule = parseDosageRule(m.notes, m.dosage_amount, m.dosage_weight, m.dosage_unit)
+                      return (
+                        <option key={m.id} value={m.id}>
+                          [{m.category}] {m.item_name} {rule ? `(Dosis: ${rule.amount}${rule.unit} kada ${rule.weight}kg)` : ""} — In Stock: {m.quantity} {m.unit}
+                        </option>
+                      )
+                    })}
                   </select>
                 </div>
+
+                {/* Weight-Based Dosage Recommendation Banner */}
+                {(() => {
+                  if (!selectedMed) return null
+                  const rule = parseDosageRule(
+                    selectedMed.notes,
+                    selectedMed.dosage_amount,
+                    selectedMed.dosage_weight,
+                    selectedMed.dosage_unit
+                  )
+                  if (!rule) return null
+
+                  const animalWeight = scannedAnimal?.weight || 0
+                  const hasWeight = animalWeight > 0
+                  const rec = hasWeight ? calculateDoseFromWeight(animalWeight, rule) : null
+
+                  return (
+                    <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/80 dark:bg-indigo-950/40 p-3 space-y-1.5 text-xs animate-in fade-in duration-150">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <span className="font-bold text-indigo-950 dark:text-indigo-300 flex items-center gap-1.5">
+                          <Scale className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                          Patakaran sa Dosis: {rule.amount} {rule.unit} kada {rule.weight} kg
+                        </span>
+                        {rec && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData((prev) => ({
+                                ...prev,
+                                dose: rec.formattedDose,
+                                dose_unit: rec.unit,
+                              }))
+                            }}
+                            className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" /> Gamitin ang Rekomendasyon ({rec.formattedDose} {rec.unit})
+                          </button>
+                        )}
+                      </div>
+
+                      {hasWeight && scannedAnimal ? (
+                        <p className="text-slate-700 dark:text-slate-300 text-[11px]">
+                          💡 Para kay <strong>Tag {scannedAnimal.animal_code}</strong> ({animalWeight} kg), ang tamang kalkuladong dosis ay{" "}
+                          <strong className="text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                            {rec?.formattedDose} {rec?.unit}
+                          </strong>{" "}
+                          <span className="text-slate-500 dark:text-slate-400">({animalWeight} kg ÷ {rule.weight} kg × {rule.amount} {rule.unit})</span>.
+                        </p>
+                      ) : (
+                        <p className="text-slate-500 dark:text-slate-400 text-[11px]">
+                          ℹ Walang nakatalang timbang ang hayop na ito. Maaari kang maglagay ng manu-manong dosis batay sa patakaran na <strong>{rule.amount} {rule.unit} kada {rule.weight} kg</strong>.
+                        </p>
+                      )}
+                    </div>
+                  )
+                })()}
 
                 {/* Or Custom Medicine Name if not in inventory */}
                 {!formData.medicine_id && (
