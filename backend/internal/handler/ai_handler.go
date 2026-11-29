@@ -74,7 +74,9 @@ func (h *AIHandler) buildSystemPrompt() string {
 				for _, s := range stats.SpeciesData {
 					speciesParts = append(speciesParts, fmt.Sprintf("%s: %d", s.Species, s.Count))
 				}
-				b.WriteString("- Species Breakdown: " + strings.Join(speciesParts, ", ") + "\n")
+				b.WriteString("- Species Breakdown: ")
+				b.WriteString(strings.Join(speciesParts, ", "))
+				b.WriteString("\n")
 			}
 
 			if len(stats.HealthStatusData) > 0 {
@@ -82,7 +84,9 @@ func (h *AIHandler) buildSystemPrompt() string {
 				for _, hs := range stats.HealthStatusData {
 					healthParts = append(healthParts, fmt.Sprintf("%s: %d", hs.Status, hs.Count))
 				}
-				b.WriteString("- Health Breakdown: " + strings.Join(healthParts, ", ") + "\n")
+				b.WriteString("- Health Breakdown: ")
+				b.WriteString(strings.Join(healthParts, ", "))
+				b.WriteString("\n")
 			}
 		}
 	}

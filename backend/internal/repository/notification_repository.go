@@ -170,12 +170,13 @@ func (r *NotificationRepository) SyncAutomatedAlerts() error {
 	if err := r.db.Where("deleted_at IS NULL").Find(&livestocks).Error; err == nil {
 		for _, a := range livestocks {
 			statusLower := strings.ToLower(strings.TrimSpace(a.BreedingStatus))
-			if statusLower == "for breeding" || statusLower == "ready for breeding" {
+			switch statusLower {
+			case "for breeding", "ready for breeding":
 				r.ensureNotification(
 					fmt.Sprintf("🐄 Ready for Breeding: %s (%s)", a.AnimalCode, a.Species),
 					fmt.Sprintf("Ang %s na si %s (%s, Kasarian: %s, Timbang: %.1f kg) ay nakatala bilang 'For Breeding'. Maaari nang i-schedule para sa pagpapalahi o artificial insemination.", a.Species, a.AnimalCode, a.Breed, a.Gender, a.Weight),
 				)
-			} else if statusLower == "pregnant" {
+			case "pregnant":
 				var bCount int64
 				r.db.Model(&domain.BreedingRecord{}).
 					Where("female_animal_id = ? AND deleted_at IS NULL AND actual_birth_date IS NULL", a.ID).
