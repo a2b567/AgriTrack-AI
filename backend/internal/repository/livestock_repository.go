@@ -43,7 +43,7 @@ func (r *livestockRepository) FindByID(id uint) (*domain.Livestock, error) {
 
 func (r *livestockRepository) FindByRFID(rfid string) (*domain.Livestock, error) {
 	var livestock domain.Livestock
-	err := r.db.Where("rfid_number = ? OR animal_code = ?", rfid, rfid).First(&livestock).Error
+	err := r.db.Where("rf_id_number = ? OR animal_code = ? OR barcode_number = ?", rfid, rfid, rfid).First(&livestock).Error
 	if err != nil {
 		return nil, err
 	}
