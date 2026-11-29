@@ -55,5 +55,5 @@ func (r *livestockRepository) Update(livestock *domain.Livestock) error {
 }
 
 func (r *livestockRepository) Delete(id uint) error {
-	return r.db.Delete(&domain.Livestock{}, id).Error
+	return r.db.Unscoped().Delete(&domain.Livestock{}, id).Error
 }

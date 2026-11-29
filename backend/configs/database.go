@@ -275,6 +275,13 @@ func resolvePostgresDSN() string {
 		if strings.Contains(databaseURL, "supabase.com:5432") || strings.Contains(databaseURL, "supabase.co:5432") {
 			databaseURL = strings.Replace(databaseURL, ":5432", ":6543", 1)
 		}
+		if !strings.Contains(databaseURL, "default_query_exec_mode") {
+			if strings.Contains(databaseURL, "?") {
+				databaseURL += "&default_query_exec_mode=simple_protocol"
+			} else {
+				databaseURL += "?default_query_exec_mode=simple_protocol"
+			}
+		}
 		return databaseURL
 	}
 
@@ -286,11 +293,18 @@ func resolvePostgresDSN() string {
 	password := os.Getenv("DB_PASSWORD")
 	dbname := os.Getenv("DB_NAME")
 	port := os.Getenv("DB_PORT")
+	if (port == "5432" || port == "") && (strings.Contains(host, "pooler.supabase.com") || strings.Contains(host, "supabase.com") || strings.Contains(host, "supabase.co")) {
+		port = "6543"
+	}
 	sslmode := os.Getenv("DB_SSLMODE")
 	if sslmode == "" {
-		sslmode = "disable"
+		if strings.Contains(host, "supabase") {
+			sslmode = "require"
+		} else {
+			sslmode = "disable"
+		}
 	}
-	return fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=%s TimeZone=Asia/Shanghai",
+	return fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=%s default_query_exec_mode=simple_protocol TimeZone=Asia/Shanghai",
 		host, user, password, dbname, port, sslmode)
 }
 
@@ -343,9 +357,9 @@ func InitDatabase() error {
 			WHERE table_schema = CURRENT_SCHEMA()
 			AND table_type = 'BASE TABLE'
 			AND table_name IN (
-				'roles','permissions','role_permissions','users','livestocks','rfid_tags',
+				'roles','permissions','role_permissions','users','livestocks','rf_id_tags',
 				'health_records','vaccinations','breeding_records','feed_records',
-				'finances','weight_records','notifications','rfid_activities',
+				'finances','weight_records','notifications','rf_id_activities',
 				'medicine_stocks'
 			)
 		`).Scan(&tableCount).Error
