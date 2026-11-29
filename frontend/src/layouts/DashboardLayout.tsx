@@ -2,7 +2,7 @@ import { useState, useEffect } from "react"
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom"
 import { 
   Tractor, LayoutDashboard, QrCode, Settings, LogOut, Syringe, Heart, Wheat, 
-  Sun, Moon, DollarSign, Bell, Menu, X, Pill, AlertTriangle, CheckCheck, Sparkles, ChevronRight 
+  Sun, Moon, DollarSign, Bell, Menu, X, Pill, AlertTriangle, CheckCheck, Sparkles, ChevronRight, PanelLeftClose, PanelLeft 
 } from "lucide-react"
 import AIChatWidget from "@/components/AIChatWidget"
 import api from "@/services/api"
@@ -14,6 +14,7 @@ export default function DashboardLayout() {
   const [notifications, setNotifications] = useState<any[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useState(false)
 
   useEffect(() => {
     if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -162,93 +163,108 @@ export default function DashboardLayout() {
     <div className={`flex h-screen overflow-hidden transition-colors duration-300 ${isDarkMode ? "bg-slate-950 text-slate-50" : "bg-[radial-gradient(circle_at_top,_#f0fdf4,_#f8fafc_35%,_#edf6f0_100%)] text-slate-900"}`}>
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/60 z-30 md:hidden"
+          className="fixed inset-0 bg-black/60 z-30 lg:hidden backdrop-blur-sm"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <aside className={`
-        fixed md:relative inset-y-0 left-0 z-40
-        w-64 flex flex-col border-r border-emerald-800/20 text-emerald-50
-        transform transition-all duration-300 ease-in-out
+        fixed lg:relative inset-y-0 left-0 z-40
+        ${isCollapsed ? "lg:w-20" : "lg:w-64"} w-64 flex flex-col border-r border-emerald-800/20 text-emerald-50
+        transform transition-all duration-300 ease-in-out shrink-0
         ${isDarkMode ? "bg-[linear-gradient(180deg,#062f2e_0%,#021a1d_100%)] shadow-[0_0_40px_rgba(16,185,129,0.18)]" : "bg-[linear-gradient(180deg,#0d4b46_0%,#0a3637_100%)] shadow-[0_0_35px_rgba(7,89,133,0.12)]"}
-        ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+        ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
       `}>
-        <div className="p-6 flex items-center justify-between gap-3 border-b border-emerald-100/10">
-          <div className="flex items-center gap-3">
-            <div className="bg-emerald-500 p-2 rounded-lg shadow-lg shadow-emerald-600/30">
+        <div className="p-4 sm:p-5 flex items-center justify-between gap-2 border-b border-emerald-100/10">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="bg-emerald-500 p-2 rounded-lg shadow-lg shadow-emerald-600/30 shrink-0">
               <Tractor className="h-6 w-6 text-white" />
             </div>
-            <h1 className="text-xl font-bold tracking-tight">AgriTrack AI</h1>
+            {!isCollapsed && <h1 className="text-xl font-bold tracking-tight truncate">AgriTrack AI</h1>}
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="md:hidden text-emerald-200 hover:text-white p-1"
+            className="lg:hidden text-emerald-200 hover:text-white p-1 rounded-lg hover:bg-white/10"
             aria-label="Close menu"
           >
             <X className="h-5 w-5" />
           </button>
+          <button
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            className="hidden lg:flex text-emerald-200 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {isCollapsed ? <PanelLeft className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          </button>
         </div>
 
-        <nav className="flex-1 px-4 space-y-2 mt-4 overflow-y-auto">
+        <nav className="flex-1 px-3 space-y-1.5 mt-3 overflow-y-auto">
           {menuItems.map((item) => (
             <Link
               key={item.path}
               to={item.path}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+              title={isCollapsed ? item.label : undefined}
+              className={`flex items-center ${isCollapsed ? "justify-center px-2" : "px-3.5"} py-2.5 rounded-xl transition-all duration-200 ${
                 location.pathname === item.path
                   ? "bg-emerald-400/15 text-emerald-200 font-medium border border-emerald-300/25 shadow-inner shadow-emerald-950/30"
                   : "text-emerald-100/80 hover:bg-white/5 hover:text-white"
               }`}
             >
               <item.icon className="h-5 w-5 shrink-0" />
-              {item.label}
+              {!isCollapsed && <span className="ml-3 truncate">{item.label}</span>}
             </Link>
           ))}
 
           <div className="pt-3 mt-2 border-t border-emerald-100/10">
-            <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/60">
-              Operations
-            </div>
+            {!isCollapsed && (
+              <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/60">
+                Operations
+              </div>
+            )}
             {secondaryMenuItems.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                title={isCollapsed ? item.label : undefined}
+                className={`flex items-center ${isCollapsed ? "justify-center px-2" : "px-3.5"} py-2.5 rounded-xl transition-all duration-200 ${
                   location.pathname === item.path
                     ? "bg-emerald-400/15 text-emerald-200 font-medium border border-emerald-300/25 shadow-inner shadow-emerald-950/30"
                     : "text-emerald-100/80 hover:bg-white/5 hover:text-white"
                 }`}
               >
                 <item.icon className="h-5 w-5 shrink-0" />
-                {item.label}
+                {!isCollapsed && <span className="ml-3 truncate">{item.label}</span>}
               </Link>
             ))}
           </div>
         </nav>
 
-        <div className="p-4 border-t border-emerald-100/10 flex flex-col gap-2">
+        <div className="p-3 border-t border-emerald-100/10 flex flex-col gap-1.5">
           <button
             onClick={toggleDarkMode}
-            className="flex items-center gap-3 px-4 py-3 w-full rounded-xl text-emerald-100/80 hover:bg-white/5 hover:text-white transition-colors"
+            title={isCollapsed ? (isDarkMode ? "Light Mode" : "Dark Mode") : undefined}
+            className={`flex items-center ${isCollapsed ? "justify-center px-2" : "px-3.5"} py-2.5 w-full rounded-xl text-emerald-100/80 hover:bg-white/5 hover:text-white transition-colors`}
           >
-            {isDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-            {isDarkMode ? "Light Mode" : "Dark Mode"}
+            {isDarkMode ? <Sun className="h-5 w-5 shrink-0" /> : <Moon className="h-5 w-5 shrink-0" />}
+            {!isCollapsed && <span className="ml-3 truncate">{isDarkMode ? "Light Mode" : "Dark Mode"}</span>}
           </button>
 
           <button
             onClick={handleSignOut}
-            className="flex items-center gap-3 px-4 py-3 w-full rounded-xl text-emerald-100/80 hover:bg-white/5 hover:text-white transition-colors"
+            title={isCollapsed ? "Sign Out" : undefined}
+            className={`flex items-center ${isCollapsed ? "justify-center px-2" : "px-3.5"} py-2.5 w-full rounded-xl text-emerald-100/80 hover:bg-white/5 hover:text-white transition-colors`}
           >
-            <LogOut className="h-5 w-5" />
-            Sign Out
+            <LogOut className="h-5 w-5 shrink-0" />
+            {!isCollapsed && <span className="ml-3 truncate">Sign Out</span>}
           </button>
 
-          <div className="pt-3 mt-1 border-t border-emerald-100/10">
-            <p className="text-[8px] uppercase tracking-[0.2em] text-emerald-100/70 text-center">
-              DEV: Rey Tristan Salvador
-            </p>
-          </div>
+          {!isCollapsed && (
+            <div className="pt-2 mt-1 border-t border-emerald-100/10">
+              <p className="text-[8px] uppercase tracking-[0.2em] text-emerald-100/70 text-center">
+                DEV: Rey Tristan Salvador
+              </p>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -257,7 +273,7 @@ export default function DashboardLayout() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className={`md:hidden p-2 rounded-lg transition-colors ${isDarkMode ? "text-slate-300 hover:bg-slate-700" : "text-slate-500 hover:bg-slate-100"}`}
+              className={`lg:hidden p-2 rounded-lg transition-colors ${isDarkMode ? "text-slate-300 hover:bg-slate-700" : "text-slate-500 hover:bg-slate-100"}`}
               aria-label="Open menu"
             >
               <Menu className="h-6 w-6" />

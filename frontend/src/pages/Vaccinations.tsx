@@ -534,56 +534,58 @@ export default function Vaccinations() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 min-w-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
-            <span className="p-2 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-              <Syringe className="h-6 w-6" />
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+            <span className="p-2 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
+              <Syringe className="h-5 w-5 sm:h-6 sm:w-6" />
             </span>
-            Medical, Health & Medicine Administration
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Medical, Health & Medicine Administration
+            </h1>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
             Scan animal ear tags/barcodes to administer medicines, log vaccinations, and automatically deduct stock.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
           <Button
             onClick={exportToCSV}
             variant="outline"
-            className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 text-xs sm:text-sm"
           >
-            <Download className="mr-2 h-4 w-4" /> Export CSV
+            <Download className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" /> Export CSV
           </Button>
           <Button
             onClick={() => handleOpenModalWithAnimal()}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/20"
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-md shadow-emerald-950/20 text-xs sm:text-sm"
           >
-            <Plus className="mr-2 h-4 w-4" /> Administer Medicine / Log Treatment
+            <Plus className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" /> Administer Medicine / Log Treatment
           </Button>
         </div>
       </div>
 
       {/* Quick Scan & Treat Hero Card */}
-      <Card className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-emerald-50/50 shadow-sm dark:border-indigo-900/50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950">
-        <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-6">
-            <div className="space-y-1">
+      <Card className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-emerald-50/50 shadow-sm dark:border-indigo-900/50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 overflow-hidden">
+        <CardContent className="p-4 sm:p-6">
+          <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 sm:gap-6">
+            <div className="space-y-1.5 flex-1 min-w-0">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
                 <Radio className="h-3.5 w-3.5 text-indigo-500 animate-pulse" />
                 Quick Scan & Administer
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight">
                 Scan Animal Tag to Give Medicine
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-xl">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-xl leading-relaxed">
                 Ready for physical RFID wand, Bluetooth barcode scanner, or phone camera. Scans identify the animal instantly and open the medication log.
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3">
+            <div className="w-full xl:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
               {/* Quick Type / Wand Input */}
-              <div className="relative w-full sm:w-64">
+              <div className="relative w-full sm:w-72 md:w-80">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input
                   id="quickTagSearch"
@@ -598,7 +600,7 @@ export default function Vaccinations() {
                       handleTagLookup(tagSearchInput, true)
                     }
                   }}
-                  className="pl-9 h-11 border-indigo-200 bg-white dark:border-indigo-800/60 dark:bg-slate-800 dark:text-white"
+                  className="pl-9 h-11 border-indigo-200 bg-white text-sm dark:border-indigo-800/60 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
@@ -610,15 +612,15 @@ export default function Vaccinations() {
                     setIsCameraOpen(true)
                   }
                 }}
-                className="w-full sm:w-auto h-11 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-5 shadow-md shadow-indigo-950/20"
+                className="w-full sm:w-auto h-11 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-5 whitespace-nowrap shrink-0 shadow-md shadow-indigo-950/20"
               >
                 {tagSearchInput.trim() ? (
                   <>
-                    <ShieldCheck className="mr-2 h-4 w-4" /> Identify & Give Medicine
+                    <ShieldCheck className="mr-2 h-4 w-4 shrink-0" /> Identify & Give Medicine
                   </>
                 ) : (
                   <>
-                    <Camera className="mr-2 h-4 w-4" /> Open Camera Scan
+                    <Camera className="mr-2 h-4 w-4 shrink-0" /> Open Camera Scan
                   </>
                 )}
               </Button>
