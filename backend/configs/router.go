@@ -158,6 +158,7 @@ func NewRouter(serveStatic bool) *gin.Engine {
 		{
 			notificationGroup.GET("/", notificationHandler.GetUnread)
 			notificationGroup.PUT("/:id/read", notificationHandler.MarkAsRead)
+			notificationGroup.PUT("/read-all", notificationHandler.MarkAllAsRead)
 		}
 
 		activityGroup := v1.Group("/activities")

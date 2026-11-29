@@ -23,9 +23,14 @@ func (s *NotificationService) CreateNotification(title, message string) error {
 }
 
 func (s *NotificationService) GetUnreadNotifications() ([]domain.Notification, error) {
+	_ = s.repo.SyncAutomatedAlerts()
 	return s.repo.GetAllUnread()
 }
 
 func (s *NotificationService) MarkAsRead(id uint) error {
 	return s.repo.MarkAsRead(id)
+}
+
+func (s *NotificationService) MarkAllAsRead() error {
+	return s.repo.MarkAllAsRead()
 }

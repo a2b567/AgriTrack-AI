@@ -39,3 +39,11 @@ func (h *NotificationHandler) MarkAsRead(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Marked as read"})
 }
+
+func (h *NotificationHandler) MarkAllAsRead(c *gin.Context) {
+	if err := h.service.MarkAllAsRead(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to mark all notifications as read"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "All notifications marked as read"})
+}

@@ -132,11 +132,10 @@ function QRScannerCard({
                   <button
                     type="button"
                     onClick={toggleTorch}
-                    className={`p-2 rounded-lg border transition-colors ${
-                      isTorchOn
+                    className={`p-2 rounded-lg border transition-colors ${isTorchOn
                         ? "bg-amber-500/20 border-amber-500 text-amber-400"
                         : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    }`}
+                      }`}
                     title={isTorchOn ? "Turn off Flashlight" : "Turn on Flashlight"}
                   >
                     <Zap className={`h-4 w-4 ${isTorchOn ? "fill-amber-400" : ""}`} />
@@ -169,7 +168,7 @@ export default function Scanner() {
   const [rfidInput, setRfidInput] = useState("")
   const [actionType, setActionType] = useState("profile")
   const [location, setLocation] = useState("Main Gate")
-  
+
   const [isScanning, setIsScanning] = useState(false)
   const [isCameraOpen, setIsCameraOpen] = useState(false)
   const [isTorchOn, setIsTorchOn] = useState(false)
@@ -186,7 +185,7 @@ export default function Scanner() {
       if (scannerRef.current) {
         scannerRef.current
           .stop()
-          .catch(() => {})
+          .catch(() => { })
           .then(() => {
             scannerRef.current = null
             setIsTorchOn(false)
@@ -239,7 +238,7 @@ export default function Scanner() {
         FAST_CAMERA_CONSTRAINTS,
         FAST_SCAN_CONFIG,
         onScanSuccess,
-        () => {}
+        () => { }
       )
       .then(() => {
         try {
@@ -247,7 +246,7 @@ export default function Scanner() {
           if (capabilities && capabilities.torch) {
             setTorchSupported(true)
           }
-        } catch {}
+        } catch { }
       })
       .catch((err) => {
         console.warn("HD camera constraints unavailable, falling back:", err)
@@ -256,7 +255,7 @@ export default function Scanner() {
             { facingMode: "environment" },
             FAST_SCAN_CONFIG,
             onScanSuccess,
-            () => {}
+            () => { }
           )
           .catch((err2) => console.error("Camera start failed:", err2))
       })
@@ -265,7 +264,7 @@ export default function Scanner() {
       if (scannerRef.current) {
         scannerRef.current
           .stop()
-          .catch(() => {})
+          .catch(() => { })
           .then(() => {
             scannerRef.current = null
             setIsTorchOn(false)
@@ -292,7 +291,7 @@ export default function Scanner() {
     if (!rfid.trim()) return
 
     setIsScanning(true)
-    
+
     try {
       const res = await api.get(`/livestock/rfid/${rfid}`)
       if (res.data && res.data.id) {
@@ -345,7 +344,7 @@ export default function Scanner() {
         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 p-5">
           <div className="space-y-2">
             <Label htmlFor="actionType" className="text-slate-700 dark:text-slate-300">Action on Scan</Label>
-            <select 
+            <select
               id="actionType"
               name="actionType"
               value={actionType}
@@ -366,7 +365,7 @@ export default function Scanner() {
           {actionType !== 'profile' && actionType !== 'medicine' && (
             <div className="space-y-2">
               <Label htmlFor="location" className="text-slate-700 dark:text-slate-300">Location</Label>
-              <select 
+              <select
                 id="location"
                 name="location"
                 value={location}

@@ -1,31 +1,113 @@
 import { useEffect, useState, useRef } from "react"
+import { useNavigate } from "react-router-dom"
 import api from "@/services/api"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tractor, Syringe, Heart, Wheat, TrendingUp, Download } from "lucide-react"
+import { Tractor, Syringe, Heart, Wheat, TrendingUp, Download, AlertTriangle, Pill, X, ChevronRight, Bell, Sparkles } from "lucide-react"
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts'
 import { Button } from "@/components/ui/button"
 import html2canvas from "html2canvas"
 import jsPDF from "jspdf"
 
 export default function Dashboard() {
+  const navigate = useNavigate()
   const [stats, setStats] = useState<any>(null)
+  const [alerts, setAlerts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [isExporting, setIsExporting] = useState(false)
   const dashboardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const fetchStats = async () => {
+    const fetchData = async () => {
       try {
-        const res = await api.get("/analytics/dashboard")
-        setStats(res.data)
+        const [statsRes, alertsRes] = await Promise.allSettled([
+          api.get("/analytics/dashboard"),
+          api.get("/notifications/"),
+        ])
+        if (statsRes.status === "fulfilled") {
+          setStats(statsRes.value.data)
+        }
+        if (alertsRes.status === "fulfilled" && Array.isArray(alertsRes.value.data)) {
+          setAlerts(alertsRes.value.data)
+        }
       } catch (error) {
-        console.error("Failed to fetch dashboard stats", error)
+        console.error("Failed to fetch dashboard data", error)
       } finally {
         setLoading(false)
       }
     }
-    fetchStats()
+    fetchData()
   }, [])
+
+  const dismissAlert = async (id: number) => {
+    try {
+      await api.put(`/notifications/${id}/read`)
+      setAlerts((prev) => prev.filter((a) => a.id !== id))
+    } catch {
+      console.error("Failed to dismiss alert")
+    }
+  }
+
+  const navigateAlertTarget = (title: string) => {
+    const t = (title || "").toLowerCase()
+    if (t.includes("gamot") || t.includes("stock") || t.includes("expire") || t.includes("medicine")) {
+      navigate("/medicine-stock")
+    } else if (t.includes("manganak") || t.includes("panganganak") || t.includes("breed") || t.includes("pregnancy") || t.includes("buntis")) {
+      navigate("/breeding")
+    } else if (t.includes("bakuna") || t.includes("vaccine")) {
+      navigate("/vaccinations")
+    } else if (t.includes("pakain") || t.includes("feed")) {
+      navigate("/feed")
+    } else {
+      navigate("/livestock")
+    }
+  }
+
+  const getAlertCardTheme = (title: string) => {
+    const t = (title || "").toLowerCase()
+    if (t.includes("out of stock") || t.includes("expired") || t.includes("overdue")) {
+      return {
+        cardBorder: "border-rose-500/40 bg-rose-50/50 dark:bg-rose-950/20",
+        iconBg: "bg-rose-500/15 text-rose-500",
+        icon: AlertTriangle,
+        tag: "URGENT",
+        btnClass: "bg-rose-600 hover:bg-rose-500 text-white",
+      }
+    }
+    if (t.includes("paubos") || t.includes("malapit nang ma-expire")) {
+      return {
+        cardBorder: "border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/20",
+        iconBg: "bg-amber-500/15 text-amber-500",
+        icon: Pill,
+        tag: "GAMOT",
+        btnClass: "bg-amber-600 hover:bg-amber-500 text-white",
+      }
+    }
+    if (t.includes("manganganak") || t.includes("calving") || t.includes("buntis")) {
+      return {
+        cardBorder: "border-pink-500/40 bg-pink-50/50 dark:bg-pink-950/20",
+        iconBg: "bg-pink-500/15 text-pink-500",
+        icon: Heart,
+        tag: "PANGANGANAK",
+        btnClass: "bg-pink-600 hover:bg-pink-500 text-white",
+      }
+    }
+    if (t.includes("ready for breeding") || t.includes("breeding")) {
+      return {
+        cardBorder: "border-purple-500/40 bg-purple-50/50 dark:bg-purple-950/20",
+        iconBg: "bg-purple-500/15 text-purple-400",
+        icon: Sparkles,
+        tag: "PAGPAPALAHI",
+        btnClass: "bg-purple-600 hover:bg-purple-500 text-white",
+      }
+    }
+    return {
+      cardBorder: "border-blue-500/40 bg-blue-50/50 dark:bg-blue-950/20",
+      iconBg: "bg-blue-500/15 text-blue-400",
+      icon: Syringe,
+      tag: "BAKUNA",
+      btnClass: "bg-blue-600 hover:bg-blue-500 text-white",
+    }
+  }
 
   const exportPDF = async () => {
     if (!dashboardRef.current) return
@@ -69,6 +151,84 @@ export default function Dashboard() {
           {isExporting ? "Exporting..." : "Export PDF"}
         </Button>
       </div>
+
+      {/* Live Farm Alerts & Notifications Section */}
+      {alerts.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 p-4 backdrop-blur-md shadow-lg space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
+              </span>
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Bell className="h-4 w-4 text-rose-500" />
+                Mga Alerto sa Sakahan ({alerts.length})
+              </h3>
+            </div>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Kailangang bigyang pansin
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {alerts.slice(0, 6).map((alert) => {
+              const theme = getAlertCardTheme(alert.title)
+              const Icon = theme.icon
+              return (
+                <div
+                  key={alert.id}
+                  className={`relative flex flex-col justify-between p-3.5 rounded-xl border transition-all ${theme.cardBorder}`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="px-2 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase bg-white/70 dark:bg-slate-900/70 shadow-sm border border-slate-200/50 dark:border-slate-700/50">
+                        {theme.tag}
+                      </span>
+                      <button
+                        onClick={() => dismissAlert(alert.id)}
+                        className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        title="Dismiss"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <div className={`mt-0.5 p-2 rounded-lg shrink-0 ${theme.iconBg}`}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white line-clamp-1">
+                          {alert.title}
+                        </h4>
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                          {alert.message}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pt-2.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between">
+                    <button
+                      onClick={() => navigateAlertTarget(alert.title)}
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-all ${theme.btnClass}`}
+                    >
+                      Aksyunan <ChevronRight className="h-3 w-3 inline" />
+                    </button>
+                    <button
+                      onClick={() => dismissAlert(alert.id)}
+                      className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium"
+                    >
+                      I-dismiss
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       <div ref={dashboardRef} className="min-w-0 space-y-6 overflow-hidden rounded-2xl border border-slate-200 bg-white/80 p-2 sm:p-3 shadow-[0_20px_50px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-900/90 dark:shadow-[0_20px_50px_rgba(2,6,23,0.45)]">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">

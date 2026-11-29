@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react"
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom"
-import { Tractor, LayoutDashboard, QrCode, Settings, LogOut, Syringe, Heart, Wheat, Sun, Moon, DollarSign, Bell, Menu, X, Pill } from "lucide-react"
+import { 
+  Tractor, LayoutDashboard, QrCode, Settings, LogOut, Syringe, Heart, Wheat, 
+  Sun, Moon, DollarSign, Bell, Menu, X, Pill, AlertTriangle, CheckCheck, Sparkles, ChevronRight 
+} from "lucide-react"
 import AIChatWidget from "@/components/AIChatWidget"
 import api from "@/services/api"
 
@@ -40,12 +43,85 @@ export default function DashboardLayout() {
     }
   }
 
-  const markAsRead = async (id: number) => {
+  const markAllAsRead = async () => {
     try {
-      await api.put(`/notifications/${id}/read`)
+      await api.put("/notifications/read-all")
       fetchNotifications()
     } catch {
-      console.error("Failed to mark as read")
+      console.error("Failed to mark all as read")
+    }
+  }
+
+  const handleNotificationClick = async (n: any) => {
+    try {
+      await api.put(`/notifications/${n.id}/read`)
+      fetchNotifications()
+      setShowNotifications(false)
+
+      const title = (n.title || "").toLowerCase()
+      if (title.includes("gamot") || title.includes("stock") || title.includes("expire") || title.includes("medicine")) {
+        navigate("/medicine-stock")
+      } else if (title.includes("manganak") || title.includes("panganganak") || title.includes("breed") || title.includes("pregnancy") || title.includes("buntis")) {
+        navigate("/breeding")
+      } else if (title.includes("bakuna") || title.includes("vaccine")) {
+        navigate("/vaccinations")
+      } else if (title.includes("pakain") || title.includes("feed")) {
+        navigate("/feed")
+      } else {
+        navigate("/livestock")
+      }
+    } catch {
+      console.error("Failed to handle notification click")
+    }
+  }
+
+  const getNotificationMeta = (title: string) => {
+    const t = (title || "").toLowerCase()
+    if (t.includes("out of stock") || t.includes("expired") || t.includes("overdue")) {
+      return {
+        badgeClass: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
+        icon: AlertTriangle,
+        tag: "URGENT",
+        iconBg: "bg-rose-500/10 text-rose-500",
+      }
+    }
+    if (t.includes("paubos") || t.includes("malapit nang ma-expire")) {
+      return {
+        badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
+        icon: Pill,
+        tag: "GAMOT",
+        iconBg: "bg-amber-500/10 text-amber-500",
+      }
+    }
+    if (t.includes("manganganak") || t.includes("calving") || t.includes("buntis")) {
+      return {
+        badgeClass: "bg-pink-500/15 text-pink-600 dark:text-pink-400 border-pink-500/30",
+        icon: Heart,
+        tag: "PANGANGANAK",
+        iconBg: "bg-pink-500/10 text-pink-500",
+      }
+    }
+    if (t.includes("ready for breeding") || t.includes("breeding") || t.includes("pregnancy check")) {
+      return {
+        badgeClass: "bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30",
+        icon: Sparkles,
+        tag: "PAGPAPALAHI",
+        iconBg: "bg-purple-500/10 text-purple-400",
+      }
+    }
+    if (t.includes("bakuna") || t.includes("vaccine")) {
+      return {
+        badgeClass: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30",
+        icon: Syringe,
+        tag: "BAKUNA",
+        iconBg: "bg-blue-500/10 text-blue-400",
+      }
+    }
+    return {
+      badgeClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+      icon: Bell,
+      tag: "ALERTO",
+      iconBg: "bg-emerald-500/10 text-emerald-400",
     }
   }
 
@@ -195,37 +271,112 @@ export default function DashboardLayout() {
             <div className="relative">
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className={`relative p-2 transition-colors focus:outline-none ${isDarkMode ? "text-slate-300 hover:text-white" : "text-slate-500 hover:text-slate-700"}`}
+                className={`relative p-2 rounded-xl transition-all focus:outline-none ${
+                  showNotifications
+                    ? "bg-emerald-500/10 text-emerald-500"
+                    : isDarkMode
+                    ? "text-slate-300 hover:text-white hover:bg-slate-800"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                }`}
                 aria-label="Notifications"
                 title="Notifications"
               >
                 <Bell className="h-6 w-6" />
                 {notifications.length > 0 && (
-                  <span className="absolute top-1 right-1 flex h-3 w-3">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
+                  <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-md animate-pulse">
+                    {notifications.length > 9 ? "9+" : notifications.length}
                   </span>
                 )}
               </button>
 
               {showNotifications && (
-                <div className={`absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-xl shadow-2xl border overflow-hidden z-50 animate-in slide-in-from-top-2 ${isDarkMode ? "bg-slate-900 border-slate-700" : "bg-white border-slate-200"}`}>
-                  <div className={`p-4 border-b ${isDarkMode ? "bg-slate-950 border-slate-700" : "bg-slate-50 border-slate-200"}`}>
-                    <h3 className={`font-semibold ${isDarkMode ? "text-white" : "text-slate-800"}`}>Notifications</h3>
+                <div className={`absolute right-0 mt-2 w-[min(24rem,calc(100vw-2rem))] rounded-2xl shadow-2xl border overflow-hidden z-50 animate-in slide-in-from-top-2 duration-150 ${
+                  isDarkMode ? "bg-slate-900 border-slate-700/80" : "bg-white border-slate-200"
+                }`}>
+                  <div className={`p-4 border-b flex items-center justify-between ${
+                    isDarkMode ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-200"
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <h3 className={`font-bold text-sm sm:text-base ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                        Mga Alerto at Paalala
+                      </h3>
+                      {notifications.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/30">
+                          {notifications.length} bago
+                        </span>
+                      )}
+                    </div>
+                    {notifications.length > 0 && (
+                      <button
+                        onClick={markAllAsRead}
+                        className="flex items-center gap-1 text-xs font-semibold text-emerald-500 hover:text-emerald-400 transition-colors"
+                        title="Mark all as read"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        Basahin Lahat
+                      </button>
+                    )}
                   </div>
-                  <div className="max-h-80 overflow-y-auto">
+
+                  <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                     {notifications.length === 0 ? (
-                      <div className={`p-4 text-center text-sm ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
-                        You have no new notifications.
+                      <div className="p-8 text-center">
+                        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
+                          <CheckCheck className="h-6 w-6" />
+                        </div>
+                        <p className={`text-sm font-semibold ${isDarkMode ? "text-slate-300" : "text-slate-700"}`}>
+                          Walang bagong alerto
+                        </p>
+                        <p className={`text-xs mt-1 ${isDarkMode ? "text-slate-500" : "text-slate-400"}`}>
+                          Ligtas at updated ang stock ng gamot, breeding cycles, at kalusugan ng hayop.
+                        </p>
                       </div>
                     ) : (
-                      notifications.map(n => (
-                        <div key={n.id} className={`p-4 border-b cursor-pointer transition-colors ${isDarkMode ? "border-slate-700/50 hover:bg-slate-700/50" : "border-slate-100 hover:bg-slate-50"}`} onClick={() => markAsRead(n.id)}>
-                          <p className={`text-sm font-medium ${isDarkMode ? "text-slate-200" : "text-slate-800"}`}>{n.title}</p>
-                          <p className={`text-xs mt-1 line-clamp-2 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>{n.message}</p>
-                          <p className="text-[10px] text-emerald-500 mt-2 font-medium">Click to mark as read</p>
-                        </div>
-                      ))
+                      notifications.map((n) => {
+                        const meta = getNotificationMeta(n.title)
+                        const Icon = meta.icon
+                        return (
+                          <div
+                            key={n.id}
+                            className={`p-3.5 transition-all cursor-pointer group flex items-start gap-3 ${
+                              isDarkMode
+                                ? "hover:bg-slate-800/70 active:bg-slate-800"
+                                : "hover:bg-slate-50 active:bg-slate-100"
+                            }`}
+                            onClick={() => handleNotificationClick(n)}
+                          >
+                            <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${meta.iconBg}`}>
+                              <Icon className="h-4 w-4" />
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-1 mb-1">
+                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase border ${meta.badgeClass}`}>
+                                  {meta.tag}
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  I-click para buksan
+                                </span>
+                              </div>
+                              <p className={`text-xs sm:text-sm font-semibold line-clamp-1 group-hover:text-emerald-500 transition-colors ${
+                                isDarkMode ? "text-slate-100" : "text-slate-900"
+                              }`}>
+                                {n.title}
+                              </p>
+                              <p className={`text-[11px] sm:text-xs mt-1 line-clamp-2 leading-relaxed ${
+                                isDarkMode ? "text-slate-400" : "text-slate-600"
+                              }`}>
+                                {n.message}
+                              </p>
+                              <div className="mt-2 flex items-center justify-between text-[10px]">
+                                <span className="text-emerald-500 font-medium flex items-center gap-1">
+                                  Tingnan ang detalye <ChevronRight className="h-3 w-3 inline" />
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })
                     )}
                   </div>
                 </div>
