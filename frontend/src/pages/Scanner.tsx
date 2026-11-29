@@ -12,6 +12,7 @@ import {
   FAST_CAMERA_CONSTRAINTS,
   playScanSuccessSound,
   triggerHapticFeedback,
+  safeStopScanner,
 } from "@/lib/scannerUtils"
 
 function RFIDScannerCard({
@@ -188,18 +189,16 @@ export default function Scanner() {
   useEffect(() => {
     if (!isCameraOpen) {
       if (scannerRef.current) {
-        scannerRef.current
-          .stop()
-          .catch(() => { })
-          .then(() => {
-            scannerRef.current = null
-            setIsTorchOn(false)
-            setTorchSupported(false)
-          })
+        safeStopScanner(scannerRef.current).then(() => {
+          scannerRef.current = null
+          setIsTorchOn(false)
+          setTorchSupported(false)
+        })
       }
       return
     }
 
+    let isCancelled = false
     const html5QrCode = new Html5Qrcode("reader", {
       experimentalFeatures: {
         useBarCodeDetectorIfSupported: true, // Native Android GPU hardware acceleration
@@ -211,71 +210,71 @@ export default function Scanner() {
     const onScanSuccess = (decodedText: string) => {
       playScanSuccessSound()
       triggerHapticFeedback()
-      if (html5QrCode && html5QrCode.isScanning) {
-        html5QrCode
-          .stop()
-          .then(() => {
-            html5QrCode.clear()
-            scannerRef.current = null
-            setIsTorchOn(false)
-            setTorchSupported(false)
-            setIsCameraOpen(false)
-            setRfidInput(decodedText)
-            processScan(decodedText)
-          })
-          .catch(() => {
-            scannerRef.current = null
-            setIsTorchOn(false)
-            setTorchSupported(false)
-            setIsCameraOpen(false)
-            setRfidInput(decodedText)
-            processScan(decodedText)
-          })
-      } else {
+      safeStopScanner(html5QrCode).then(() => {
+        scannerRef.current = null
+        setIsTorchOn(false)
+        setTorchSupported(false)
         setIsCameraOpen(false)
         setRfidInput(decodedText)
         processScan(decodedText)
-      }
+      })
     }
 
-    html5QrCode
-      .start(
-        FAST_CAMERA_CONSTRAINTS,
-        FAST_SCAN_CONFIG,
-        onScanSuccess,
-        () => { }
-      )
-      .then(() => {
+    const startCamera = async () => {
+      try {
+        await html5QrCode.start(
+          FAST_CAMERA_CONSTRAINTS,
+          FAST_SCAN_CONFIG,
+          onScanSuccess,
+          () => {}
+        )
+      } catch (err) {
+        console.warn("Primary camera constraints failed, attempting fallback:", err)
+        if (isCancelled) return
         try {
-          const capabilities = html5QrCode.getRunningTrackCapabilities?.() as any
-          if (capabilities && capabilities.torch) {
-            setTorchSupported(true)
-          }
-        } catch { }
-      })
-      .catch((err) => {
-        console.warn("HD camera constraints unavailable, falling back:", err)
-        html5QrCode
-          .start(
-            { facingMode: "environment" },
+          await html5QrCode.start(
+            {},
             FAST_SCAN_CONFIG,
             onScanSuccess,
-            () => { }
+            () => {}
           )
-          .catch((err2) => console.error("Camera start failed:", err2))
-      })
+        } catch (err2) {
+          console.error("Camera start completely failed:", err2)
+          if (!isCancelled) {
+            setScanFeedback({
+              type: "error",
+              message: "Hindi mabuksan ang camera. Pakitiyak na pinayagan ang camera access sa iyong browser.",
+            })
+            setIsCameraOpen(false)
+          }
+          return
+        }
+      }
+
+      if (isCancelled) {
+        await safeStopScanner(html5QrCode)
+        scannerRef.current = null
+        return
+      }
+
+      try {
+        const capabilities = html5QrCode.getRunningTrackCapabilities?.() as any
+        if (capabilities && capabilities.torch) {
+          setTorchSupported(true)
+        }
+      } catch {}
+    }
+
+    startCamera()
 
     return () => {
-      if (scannerRef.current) {
-        scannerRef.current
-          .stop()
-          .catch(() => { })
-          .then(() => {
-            scannerRef.current = null
-            setIsTorchOn(false)
-            setTorchSupported(false)
-          })
+      isCancelled = true
+      if (html5QrCode) {
+        safeStopScanner(html5QrCode)
       }
+      scannerRef.current = null
+      setIsTorchOn(false)
+      setTorchSupported(false)
     }
   }, [isCameraOpen])
 

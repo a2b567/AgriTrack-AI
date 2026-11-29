@@ -33,6 +33,7 @@ import {
   FAST_CAMERA_CONSTRAINTS,
   playScanSuccessSound,
   triggerHapticFeedback,
+  safeStopScanner,
 } from "@/lib/scannerUtils"
 
 export interface AnimalOption {
@@ -204,18 +205,16 @@ export default function Vaccinations() {
   useEffect(() => {
     if (!isCameraOpen) {
       if (scannerRef.current) {
-        scannerRef.current
-          .stop()
-          .catch(() => {})
-          .then(() => {
-            scannerRef.current = null
-            setIsTorchOn(false)
-            setTorchSupported(false)
-          })
+        safeStopScanner(scannerRef.current).then(() => {
+          scannerRef.current = null
+          setIsTorchOn(false)
+          setTorchSupported(false)
+        })
       }
       return
     }
 
+    let isCancelled = false
     const html5QrCode = new Html5Qrcode("reader-camera", {
       experimentalFeatures: {
         useBarCodeDetectorIfSupported: true, // Native Android GPU barcode acceleration!
@@ -231,39 +230,64 @@ export default function Vaccinations() {
       setIsCameraOpen(false)
     }
 
-    html5QrCode
-      .start(
-        FAST_CAMERA_CONSTRAINTS,
-        FAST_SCAN_CONFIG,
-        onScanSuccess,
-        () => {}
-      )
-      .then(() => {
+    const startCamera = async () => {
+      try {
+        await html5QrCode.start(
+          FAST_CAMERA_CONSTRAINTS,
+          FAST_SCAN_CONFIG,
+          onScanSuccess,
+          () => {}
+        )
+      } catch (err) {
+        console.warn("Primary camera constraints failed, attempting fallback:", err)
+        if (isCancelled) return
         try {
-          const capabilities = html5QrCode.getRunningTrackCapabilities?.() as any
-          if (capabilities && capabilities.torch) {
-            setTorchSupported(true)
-          }
-        } catch {}
-      })
-      .catch((err) => {
-        console.warn("HD camera constraints unavailable, falling back to basic camera:", err)
-        html5QrCode
-          .start(
-            { facingMode: "environment" },
+          // Graceful fallback to any available camera (e.g. desktop/laptop webcam)
+          await html5QrCode.start(
+            {},
             FAST_SCAN_CONFIG,
             onScanSuccess,
             () => {}
           )
-          .catch((err2) => console.error("Camera start failed:", err2))
-      })
+        } catch (err2) {
+          console.error("Camera start completely failed:", err2)
+          if (!isCancelled) {
+            setScanMessage({
+              type: "error",
+              text: "Hindi mabuksan ang camera. Pakitiyak na pinayagan ang camera access sa iyong browser.",
+            })
+            setIsCameraOpen(false)
+          }
+          return
+        }
+      }
+
+      if (isCancelled) {
+        await safeStopScanner(html5QrCode)
+        scannerRef.current = null
+        return
+      }
+
+      try {
+        const capabilities = html5QrCode.getRunningTrackCapabilities?.() as any
+        if (capabilities && capabilities.torch) {
+          setTorchSupported(true)
+        }
+      } catch {}
+    }
+
+    startCamera()
 
     return () => {
-      if (scannerRef.current) {
-        scannerRef.current.stop().catch(() => {})
+      isCancelled = true
+      if (html5QrCode) {
+        safeStopScanner(html5QrCode)
       }
+      scannerRef.current = null
+      setIsTorchOn(false)
+      setTorchSupported(false)
     }
-  }, [isCameraOpen, animals])
+  }, [isCameraOpen])
 
   const toggleTorch = async () => {
     try {

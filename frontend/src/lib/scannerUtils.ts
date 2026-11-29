@@ -49,10 +49,29 @@ export const FAST_SCAN_CONFIG = {
   disableFlip: false,
 }
 
-// Advanced camera stream constraints for continuous autofocus and HD sharpness
+// Advanced camera stream constraints: prefers rear camera on mobile, supports webcam on PC
 export const FAST_CAMERA_CONSTRAINTS = {
-  facingMode: "environment",
+  facingMode: { ideal: "environment" },
   focusMode: "continuous",
   width: { min: 640, ideal: 1280, max: 1920 },
   height: { min: 480, ideal: 720, max: 1080 },
+}
+
+// Safely stops and clears an Html5Qrcode instance without throwing synchronous or async exceptions
+export async function safeStopScanner(scanner: any): Promise<void> {
+  if (!scanner) return
+  try {
+    const isScanning = typeof scanner.isScanning === "boolean" ? scanner.isScanning : false
+    if (isScanning) {
+      await scanner.stop()
+    }
+  } catch (err) {
+    // Gracefully ignore "Cannot stop, scanner is not running or paused." or aborted streams
+    console.warn("safeStopScanner suppressed stop error:", err)
+  }
+  try {
+    scanner.clear()
+  } catch {
+    // Gracefully ignore clear errors
+  }
 }
