@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom"
-import { Tractor, LayoutDashboard, QrCode, Settings, LogOut, Syringe, Heart, Wheat, Sun, Moon, DollarSign, Bell, Menu, X } from "lucide-react"
+import { Tractor, LayoutDashboard, QrCode, Settings, LogOut, Syringe, Heart, Wheat, Sun, Moon, DollarSign, Bell, Menu, X, Pill } from "lucide-react"
 import AIChatWidget from "@/components/AIChatWidget"
 import api from "@/services/api"
 
@@ -70,6 +70,7 @@ export default function DashboardLayout() {
   const menuItems = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
     { label: "Livestock", path: "/livestock", icon: Tractor },
+    { label: "Medicine Stock", path: "/medicines", icon: Pill },
     { label: "Medical & Health", path: "/vaccinations", icon: Syringe },
     { label: "Breeding", path: "/breeding", icon: Heart },
     { label: "Feed Management", path: "/feed", icon: Wheat },

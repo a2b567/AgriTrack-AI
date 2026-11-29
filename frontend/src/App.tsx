@@ -3,6 +3,7 @@ import Login from "./pages/Login"
 import Dashboard from "./pages/Dashboard"
 import Livestock from "./pages/Livestock"
 import LivestockProfile from "./pages/LivestockProfile"
+import MedicineStock from "./pages/MedicineStock"
 import Scanner from "./pages/Scanner"
 import Vaccinations from "./pages/Vaccinations"
 import Breeding from "./pages/Breeding"
@@ -28,6 +29,7 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/livestock" element={<Livestock />} />
           <Route path="/livestock/:id" element={<LivestockProfile />} />
+          <Route path="/medicines" element={<MedicineStock />} />
           <Route path="/vaccinations" element={<Vaccinations />} />
           <Route path="/breeding" element={<Breeding />} />
           <Route path="/feed" element={<Feed />} />

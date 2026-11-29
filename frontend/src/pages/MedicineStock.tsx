@@ -1,0 +1,985 @@
+import { useState, useEffect, useMemo } from "react"
+import api from "@/services/api"
+import {
+  Pill,
+  Plus,
+  Search,
+  Download,
+  AlertTriangle,
+  Clock,
+  ShieldCheck,
+  Package,
+  Calendar,
+  Warehouse,
+  Edit2,
+  Trash2,
+  X,
+  PlusCircle,
+  MinusCircle,
+  Loader2,
+  Filter,
+} from "lucide-react"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+
+export interface MedicineItem {
+  id: number
+  item_name: string
+  category: string
+  quantity: number
+  unit: string
+  min_stock: number
+  cost_per_unit: number
+  supplier: string
+  batch_number: string
+  expiry_date?: string | null
+  location: string
+  notes: string
+  created_at?: string
+  updated_at?: string
+}
+
+export const CATEGORIES = [
+  "Antibiotics",
+  "Vaccines",
+  "Vitamins & Supplements",
+  "Dewormers (Purga)",
+  "Anti-inflammatory & Pain",
+  "Wound Care & Antiseptics",
+  "General Supplies",
+]
+
+const UNIT_OPTIONS = [
+  "bottles",
+  "vials (50ml)",
+  "vials (100ml)",
+  "bottles (500ml)",
+  "liters (1L)",
+  "gallons (1gal)",
+  "doses (50ml)",
+  "doses (100ml)",
+  "tablets",
+  "spray cans (400ml)",
+  "boxes",
+  "pcs",
+  "rolls",
+]
+
+export default function MedicineStock() {
+  const [medicines, setMedicines] = useState<MedicineItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [selectedCategory, setSelectedCategory] = useState("ALL")
+  const [onlyLowStock, setOnlyLowStock] = useState(false)
+
+  // Modal State
+  const [showModal, setShowModal] = useState(false)
+  const [editingItem, setEditingItem] = useState<MedicineItem | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  // Form State
+  const [formData, setFormData] = useState({
+    item_name: "",
+    category: "Antibiotics",
+    quantity: "10",
+    unit: "vials (100ml)",
+    min_stock: "5",
+    cost_per_unit: "0",
+    supplier: "",
+    batch_number: "",
+    expiry_date: "",
+    location: "Medicine Cabinet A",
+    notes: "",
+  })
+
+  const fetchMedicines = async () => {
+    try {
+      setLoading(true)
+      const res = await api.get("/medicines/")
+      setMedicines(Array.isArray(res.data) ? res.data : [])
+    } catch (err) {
+      console.error("Failed to fetch medicines:", err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchMedicines()
+  }, [])
+
+  const handleOpenAddModal = () => {
+    setEditingItem(null)
+    setFormData({
+      item_name: "",
+      category: "Antibiotics",
+      quantity: "10",
+      unit: "vials (100ml)",
+      min_stock: "5",
+      cost_per_unit: "0",
+      supplier: "",
+      batch_number: "",
+      expiry_date: "",
+      location: "Medicine Cabinet A",
+      notes: "",
+    })
+    setShowModal(true)
+  }
+
+  const handleOpenEditModal = (item: MedicineItem) => {
+    setEditingItem(item)
+    setFormData({
+      item_name: item.item_name || "",
+      category: item.category || "Antibiotics",
+      quantity: item.quantity?.toString() || "0",
+      unit: item.unit || "vials (100ml)",
+      min_stock: item.min_stock?.toString() || "5",
+      cost_per_unit: item.cost_per_unit?.toString() || "0",
+      supplier: item.supplier || "",
+      batch_number: item.batch_number || "",
+      expiry_date: item.expiry_date ? item.expiry_date.split("T")[0] : "",
+      location: item.location || "Medicine Cabinet A",
+      notes: item.notes || "",
+    })
+    setShowModal(true)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!formData.item_name.trim()) {
+      alert("Please enter a medicine or item name.")
+      return
+    }
+
+    try {
+      setSubmitting(true)
+      const payload: any = {
+        item_name: formData.item_name.trim(),
+        category: formData.category,
+        quantity: parseFloat(formData.quantity) || 0,
+        unit: formData.unit,
+        min_stock: parseFloat(formData.min_stock) || 5,
+        cost_per_unit: parseFloat(formData.cost_per_unit) || 0,
+        supplier: formData.supplier.trim(),
+        batch_number: formData.batch_number.trim(),
+        location: formData.location.trim(),
+        notes: formData.notes.trim(),
+      }
+
+      if (formData.expiry_date) {
+        payload.expiry_date = new Date(formData.expiry_date).toISOString()
+      }
+
+      if (editingItem) {
+        await api.put(`/medicines/${editingItem.id}`, payload)
+      } else {
+        await api.post("/medicines/", payload)
+      }
+
+      setShowModal(false)
+      fetchMedicines()
+    } catch (err: any) {
+      console.error("Failed to save medicine:", err)
+      const msg = err.response?.data?.details || err.response?.data?.error || "Error saving medicine stock"
+      alert(msg)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleDelete = async (id: number, name: string) => {
+    if (!window.confirm(`Are you sure you want to delete '${name}' from inventory?`)) return
+    try {
+      await api.delete(`/medicines/${id}`)
+      setMedicines((prev) => prev.filter((m) => m.id !== id))
+    } catch (err) {
+      console.error("Failed to delete medicine:", err)
+      alert("Failed to delete item.")
+    }
+  }
+
+  const handleQuickAdjust = async (item: MedicineItem, delta: number) => {
+    const newQty = Math.max(0, item.quantity + delta)
+    // Optimistic UI update
+    setMedicines((prev) =>
+      prev.map((m) => (m.id === item.id ? { ...m, quantity: newQty } : m))
+    )
+
+    try {
+      await api.post(`/medicines/${item.id}/adjust`, { delta })
+    } catch (err) {
+      console.error("Failed to adjust stock:", err)
+      fetchMedicines() // rollback on error
+    }
+  }
+
+  // KPIs
+  const stats = useMemo(() => {
+    let totalItems = medicines.length
+    let lowStockCount = 0
+    let expiringSoonCount = 0
+    let totalValuation = 0
+
+    const now = new Date()
+    const sixtyDaysLater = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000)
+
+    medicines.forEach((m) => {
+      totalValuation += (m.quantity || 0) * (m.cost_per_unit || 0)
+      if (m.quantity <= m.min_stock) {
+        lowStockCount++
+      }
+      if (m.expiry_date) {
+        const exp = new Date(m.expiry_date)
+        if (exp <= sixtyDaysLater) {
+          expiringSoonCount++
+        }
+      }
+    })
+
+    return { totalItems, lowStockCount, expiringSoonCount, totalValuation }
+  }, [medicines])
+
+  // Filtered List
+  const filteredMedicines = useMemo(() => {
+    return medicines.filter((m) => {
+      const q = searchQuery.toLowerCase().trim()
+      const matchesSearch =
+        !q ||
+        m.item_name?.toLowerCase().includes(q) ||
+        m.category?.toLowerCase().includes(q) ||
+        m.supplier?.toLowerCase().includes(q) ||
+        m.batch_number?.toLowerCase().includes(q) ||
+        m.location?.toLowerCase().includes(q)
+
+      const matchesCategory =
+        selectedCategory === "ALL" || m.category === selectedCategory
+
+      const matchesLowStock = !onlyLowStock || m.quantity <= m.min_stock
+
+      return matchesSearch && matchesCategory && matchesLowStock
+    })
+  }, [medicines, searchQuery, selectedCategory, onlyLowStock])
+
+  const exportToCSV = () => {
+    const headers = [
+      "ID",
+      "Item Name",
+      "Category",
+      "Stock Level",
+      "Unit",
+      "Min Stock Threshold",
+      "Cost/Unit (PHP)",
+      "Total Value (PHP)",
+      "Supplier",
+      "Batch Number",
+      "Expiry Date",
+      "Location",
+      "Notes",
+    ]
+
+    const rows = filteredMedicines.map((m) => [
+      m.id,
+      `"${m.item_name || ""}"`,
+      `"${m.category || ""}"`,
+      m.quantity || 0,
+      `"${m.unit || ""}"`,
+      m.min_stock || 0,
+      m.cost_per_unit || 0,
+      ((m.quantity || 0) * (m.cost_per_unit || 0)).toFixed(2),
+      `"${m.supplier || ""}"`,
+      `"${m.batch_number || ""}"`,
+      m.expiry_date ? new Date(m.expiry_date).toLocaleDateString() : "N/A",
+      `"${m.location || ""}"`,
+      `"${(m.notes || "").replace(/"/g, '""')}"`,
+    ])
+
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(blob)
+    link.download = `medicine_stock_inventory_${new Date().toISOString().split("T")[0]}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
+  const getCategoryColor = (cat: string) => {
+    switch (cat) {
+      case "Antibiotics":
+        return "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40"
+      case "Vaccines":
+        return "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/40"
+      case "Vitamins & Supplements":
+        return "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40"
+      case "Dewormers (Purga)":
+        return "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40"
+      case "Anti-inflammatory & Pain":
+        return "bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/40"
+      case "Wound Care & Antiseptics":
+        return "bg-teal-100 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/40"
+      default:
+        return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+    }
+  }
+
+  const formatExpiry = (expiry?: string | null) => {
+    if (!expiry) return { text: "No expiry", status: "none" }
+    const expDate = new Date(expiry)
+    const now = new Date()
+    const diffTime = expDate.getTime() - now.getTime()
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+
+    const dateStr = expDate.toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+    })
+
+    if (diffDays < 0) {
+      return { text: `Expired (${dateStr})`, status: "expired" }
+    } else if (diffDays <= 60) {
+      return { text: `Expiring soon: ${diffDays}d (${dateStr})`, status: "soon" }
+    }
+    return { text: dateStr, status: "ok" }
+  }
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
+            <span className="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <Pill className="h-6 w-6" />
+            </span>
+            Medicine Stock by Category
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Track farm medical inventory, categorized veterinary drugs, expiry alerts, and stock reordering.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={exportToCSV}
+            variant="outline"
+            className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Download className="mr-2 h-4 w-4" /> Export CSV
+          </Button>
+          <Button
+            onClick={handleOpenAddModal}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/20"
+          >
+            <Plus className="mr-2 h-4 w-4" /> Add Medicine
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Total Medicine Items
+              </p>
+              <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+                {stats.totalItems}
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">Across {CATEGORIES.length} categories</p>
+            </div>
+            <div className="h-12 w-12 rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center">
+              <Package className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className={`border shadow-sm ${stats.lowStockCount > 0 ? "border-amber-300 bg-amber-50/40 dark:border-amber-800/60 dark:bg-amber-950/20" : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"}`}>
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                Low Stock Alerts
+              </p>
+              <h3 className="text-2xl font-bold text-amber-600 dark:text-amber-300 mt-1">
+                {stats.lowStockCount}
+              </h3>
+              <p className="text-xs text-amber-600/80 dark:text-amber-400/80 mt-0.5">
+                {stats.lowStockCount > 0 ? "Needs reordering soon" : "All items well-stocked"}
+              </p>
+            </div>
+            <div className="h-12 w-12 rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300 flex items-center justify-center">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className={`border shadow-sm ${stats.expiringSoonCount > 0 ? "border-rose-300 bg-rose-50/40 dark:border-rose-800/60 dark:bg-rose-950/20" : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"}`}>
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-rose-700 dark:text-rose-400 uppercase tracking-wider">
+                Expiring &lt; 60 Days
+              </p>
+              <h3 className="text-2xl font-bold text-rose-600 dark:text-rose-300 mt-1">
+                {stats.expiringSoonCount}
+              </h3>
+              <p className="text-xs text-rose-600/80 dark:text-rose-400/80 mt-0.5">
+                Check medicine cabinets
+              </p>
+            </div>
+            <div className="h-12 w-12 rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300 flex items-center justify-center">
+              <Clock className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Total Valuation
+              </p>
+              <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+                ₱{stats.totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">Current inventory cost</p>
+            </div>
+            <div className="h-12 w-12 rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 flex items-center justify-center">
+              <ShieldCheck className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Category Pills Filter */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <button
+          onClick={() => setSelectedCategory("ALL")}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+            selectedCategory === "ALL"
+              ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/20"
+              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+          }`}
+        >
+          All Medicines ({medicines.length})
+        </button>
+
+        {CATEGORIES.map((cat) => {
+          const count = medicines.filter((m) => m.category === cat).length
+          return (
+            <button
+              key={cat}
+              onClick={() => setSelectedCategory(cat)}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                selectedCategory === cat
+                  ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/20"
+                  : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+              }`}
+            >
+              {cat} ({count})
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Main Inventory Card */}
+      <Card className="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <CardHeader className="py-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                id="searchMedicineInput"
+                name="searchMedicineInput"
+                autoComplete="off"
+                placeholder="Search medicine name, batch, supplier, location..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 border-slate-300 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                aria-label="Search medicine inventory"
+              />
+            </div>
+
+            {/* Quick Filters */}
+            <div className="flex items-center gap-3">
+              <label
+                htmlFor="lowStockCheckbox"
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                  onlyLowStock
+                    ? "bg-amber-100 border-amber-300 text-amber-800 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-300"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  id="lowStockCheckbox"
+                  name="lowStockCheckbox"
+                  checked={onlyLowStock}
+                  onChange={(e) => setOnlyLowStock(e.target.checked)}
+                  className="rounded text-amber-600 focus:ring-amber-500 h-3.5 w-3.5"
+                />
+                <Filter className="h-3.5 w-3.5 text-amber-600" />
+                Low Stock Only ({stats.lowStockCount})
+              </label>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {loading ? (
+            <div className="text-center py-16 text-slate-400">
+              <Loader2 className="h-8 w-8 animate-spin mx-auto text-emerald-500 mb-2" />
+              <p>Loading medicine stock...</p>
+            </div>
+          ) : filteredMedicines.length === 0 ? (
+            <div className="text-center py-16 px-4">
+              <div className="h-16 w-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
+                <Pill className="h-8 w-8" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+                {medicines.length === 0 ? "No medicines registered yet" : "No matching items found"}
+              </h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                {medicines.length === 0
+                  ? "Start building your pharmacy stock by adding your first medicine."
+                  : "Try clearing your search query or choosing another category filter."}
+              </p>
+              {medicines.length === 0 && (
+                <Button onClick={handleOpenAddModal} className="mt-4 bg-emerald-600 hover:bg-emerald-500 text-white">
+                  <Plus className="mr-2 h-4 w-4" /> Add First Medicine
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="relative overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="text-xs uppercase border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">Medicine / Supply</th>
+                    <th className="px-4 py-3 font-semibold">Category</th>
+                    <th className="px-4 py-3 font-semibold">Stock Level</th>
+                    <th className="px-4 py-3 font-semibold">Cost / Unit</th>
+                    <th className="px-4 py-3 font-semibold">Expiry</th>
+                    <th className="px-4 py-3 font-semibold">Location</th>
+                    <th className="px-4 py-3 font-semibold text-center">Quick Adjust</th>
+                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredMedicines.map((item) => {
+                    const isLow = item.quantity <= item.min_stock
+                    const isZero = item.quantity <= 0
+                    const expInfo = formatExpiry(item.expiry_date)
+
+                    return (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="px-5 py-4">
+                          <div className="flex items-start gap-3">
+                            <div className="mt-0.5 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30">
+                              <Pill className="h-4 w-4" />
+                            </div>
+                            <div>
+                              <span className="font-bold text-slate-900 dark:text-white block leading-snug">
+                                {item.item_name}
+                              </span>
+                              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                {item.batch_number && (
+                                  <span className="font-mono">Lot: {item.batch_number}</span>
+                                )}
+                                {item.supplier && <span>• {item.supplier}</span>}
+                              </div>
+                              {item.notes && (
+                                <p className="text-[11px] text-slate-400 italic line-clamp-1 mt-0.5">
+                                  {item.notes}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${getCategoryColor(
+                              item.category
+                            )}`}
+                          >
+                            {item.category}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`text-base font-extrabold ${
+                                isZero
+                                  ? "text-rose-600 dark:text-rose-400"
+                                  : isLow
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : "text-slate-900 dark:text-white"
+                              }`}
+                            >
+                              {item.quantity}
+                            </span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              {item.unit}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            Min: {item.min_stock} {item.unit}
+                            {isZero ? (
+                              <span className="ml-1 text-rose-600 font-bold">(Out of stock)</span>
+                            ) : isLow ? (
+                              <span className="ml-1 text-amber-600 font-bold">(Low)</span>
+                            ) : null}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            ₱{item.cost_per_unit?.toFixed(2)}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            Total: ₱{((item.quantity || 0) * (item.cost_per_unit || 0)).toFixed(2)}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-xs">
+                          <span
+                            className={`inline-flex items-center gap-1 font-medium ${
+                              expInfo.status === "expired"
+                                ? "text-rose-600 dark:text-rose-400 font-bold"
+                                : expInfo.status === "soon"
+                                ? "text-amber-600 dark:text-amber-400 font-bold"
+                                : "text-slate-600 dark:text-slate-400"
+                            }`}
+                          >
+                            <Calendar className="h-3.5 w-3.5" />
+                            {expInfo.text}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
+                          <span className="inline-flex items-center gap-1">
+                            <Warehouse className="h-3.5 w-3.5 text-slate-400" />
+                            {item.location || "Clinic Storage"}
+                          </span>
+                        </td>
+
+                        {/* Quick Adjust Buttons */}
+                        <td className="px-4 py-4 whitespace-nowrap text-center">
+                          <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                            <button
+                              onClick={() => handleQuickAdjust(item, -1)}
+                              disabled={item.quantity <= 0}
+                              className="p-1 rounded text-slate-600 hover:text-rose-600 hover:bg-white dark:text-slate-300 dark:hover:text-rose-400 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
+                              title="Deduct 1"
+                              aria-label={`Deduct 1 ${item.unit} of ${item.item_name}`}
+                            >
+                              <MinusCircle className="h-4 w-4" />
+                            </button>
+                            <span className="text-xs font-mono font-bold px-1 text-slate-700 dark:text-slate-200">
+                              {item.quantity}
+                            </span>
+                            <button
+                              onClick={() => handleQuickAdjust(item, 1)}
+                              className="p-1 rounded text-slate-600 hover:text-emerald-600 hover:bg-white dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-700 transition-colors"
+                              title="Add 1"
+                              aria-label={`Add 1 ${item.unit} of ${item.item_name}`}
+                            >
+                              <PlusCircle className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-4 whitespace-nowrap text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleOpenEditModal(item)}
+                              className="h-8 w-8 p-0 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                              title="Edit item"
+                              aria-label={`Edit ${item.item_name}`}
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(item.id, item.item_name)}
+                              className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                              title="Delete item"
+                              aria-label={`Delete ${item.item_name}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Add / Edit Medicine Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl my-8">
+            <button
+              onClick={() => setShowModal(false)}
+              className="absolute top-4 right-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              aria-label="Close modal"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-5">
+              <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <Pill className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                  {editingItem ? "Edit Medicine Record" : "Add Medicine / Supply"}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Fill in drug details, category, stock count, and location.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Item Name */}
+              <div className="space-y-1.5">
+                <Label htmlFor="med_item_name" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                  Medicine / Supply Name *
+                </Label>
+                <Input
+                  id="med_item_name"
+                  name="med_item_name"
+                  autoComplete="off"
+                  required
+                  placeholder="e.g. Oxytetracycline 20% LA, Pen-Strep, Ivermectin"
+                  value={formData.item_name}
+                  onChange={(e) => setFormData({ ...formData, item_name: e.target.value })}
+                  className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                />
+              </div>
+
+              {/* Category & Unit */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_category" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Category *
+                  </Label>
+                  <select
+                    id="med_category"
+                    name="med_category"
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    className="flex h-9 w-full rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    {CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_unit" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Stock Packaging / Unit *
+                  </Label>
+                  <select
+                    id="med_unit"
+                    name="med_unit"
+                    value={formData.unit}
+                    onChange={(e) => setFormData({ ...formData, unit: e.target.value })}
+                    className="flex h-9 w-full rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    {UNIT_OPTIONS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Quantity, Min Stock, Unit Cost */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_quantity" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Quantity *
+                  </Label>
+                  <Input
+                    id="med_quantity"
+                    name="med_quantity"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    required
+                    value={formData.quantity}
+                    onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                    className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_min_stock" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Min Alert Stock
+                  </Label>
+                  <Input
+                    id="med_min_stock"
+                    name="med_min_stock"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="5"
+                    value={formData.min_stock}
+                    onChange={(e) => setFormData({ ...formData, min_stock: e.target.value })}
+                    className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_cost_per_unit" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Cost per Unit (₱)
+                  </Label>
+                  <Input
+                    id="med_cost_per_unit"
+                    name="med_cost_per_unit"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={formData.cost_per_unit}
+                    onChange={(e) => setFormData({ ...formData, cost_per_unit: e.target.value })}
+                    className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              {/* Supplier & Batch */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_supplier" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Supplier / Brand
+                  </Label>
+                  <Input
+                    id="med_supplier"
+                    name="med_supplier"
+                    autoComplete="off"
+                    placeholder="e.g. Zoetis, Univet, BAI, Belman"
+                    value={formData.supplier}
+                    onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
+                    className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_batch" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Batch / Lot Number
+                  </Label>
+                  <Input
+                    id="med_batch"
+                    name="med_batch"
+                    autoComplete="off"
+                    placeholder="e.g. LOT-2026-A1"
+                    value={formData.batch_number}
+                    onChange={(e) => setFormData({ ...formData, batch_number: e.target.value })}
+                    className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              {/* Expiry Date & Storage Location */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_expiry_date" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Expiry Date
+                  </Label>
+                  <Input
+                    id="med_expiry_date"
+                    name="med_expiry_date"
+                    type="date"
+                    value={formData.expiry_date}
+                    onChange={(e) => setFormData({ ...formData, expiry_date: e.target.value })}
+                    className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="med_location" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                    Storage Location
+                  </Label>
+                  <Input
+                    id="med_location"
+                    name="med_location"
+                    autoComplete="off"
+                    placeholder="e.g. Clinic Refrigerator, Cabinet A, Shelf 2"
+                    value={formData.location}
+                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                    className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              {/* Notes */}
+              <div className="space-y-1.5">
+                <Label htmlFor="med_notes" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
+                  Indications / Dosage Notes
+                </Label>
+                <Input
+                  id="med_notes"
+                  name="med_notes"
+                  autoComplete="off"
+                  placeholder="e.g. 1ml per 10kg body weight IM, broad spectrum for pneumonia"
+                  value={formData.notes}
+                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                  className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                />
+              </div>
+
+              {/* Form Buttons */}
+              <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowModal(false)}
+                  className="border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-300"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={submitting}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white min-w-[120px]"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                    </>
+                  ) : editingItem ? (
+                    "Update Stock"
+                  ) : (
+                    "Save Stock"
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

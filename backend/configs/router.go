@@ -63,6 +63,7 @@ func NewRouter(serveStatic bool) *gin.Engine {
 	weightRepo := repository.NewWeightRepository(DB)
 	notificationRepo := repository.NewNotificationRepository(DB)
 	activityRepo := repository.NewActivityRepository(DB)
+	medicineRepo := repository.NewMedicineRepository(DB)
 
 	// Setup Services
 	authService := service.NewAuthService(userRepo)
@@ -75,6 +76,7 @@ func NewRouter(serveStatic bool) *gin.Engine {
 	weightService := service.NewWeightService(weightRepo)
 	notificationService := service.NewNotificationService(notificationRepo)
 	activityService := service.NewActivityService(activityRepo)
+	medicineService := service.NewMedicineService(medicineRepo)
 
 	// Setup Handlers
 	authHandler := handler.NewAuthHandler(authService)
@@ -87,6 +89,7 @@ func NewRouter(serveStatic bool) *gin.Engine {
 	weightHandler := handler.NewWeightHandler(weightService)
 	notificationHandler := handler.NewNotificationHandler(notificationService)
 	activityHandler := handler.NewActivityHandler(activityService)
+	medicineHandler := handler.NewMedicineHandler(medicineService)
 	aiHandler := handler.NewAIHandler(analyticsService, livestockService)
 
 	// Routes
@@ -159,6 +162,16 @@ func NewRouter(serveStatic bool) *gin.Engine {
 			activityGroup.POST("/", activityHandler.Create)
 			activityGroup.GET("/", activityHandler.GetAll)
 			activityGroup.GET("/livestock/:id", activityHandler.GetByAnimalID)
+		}
+
+		medicineGroup := v1.Group("/medicines")
+		{
+			medicineGroup.POST("/", medicineHandler.Create)
+			medicineGroup.GET("/", medicineHandler.GetAll)
+			medicineGroup.GET("/:id", medicineHandler.GetByID)
+			medicineGroup.PUT("/:id", medicineHandler.Update)
+			medicineGroup.DELETE("/:id", medicineHandler.Delete)
+			medicineGroup.POST("/:id/adjust", medicineHandler.AdjustStock)
 		}
 	}
 

@@ -82,6 +82,185 @@ func SeedDefaultUsers(db *gorm.DB) error {
 	return db.Create(user).Error
 }
 
+func SeedDefaultMedicines(db *gorm.DB) error {
+	var count int64
+	if err := db.Model(&domain.MedicineStock{}).Count(&count).Error; err == nil && count > 0 {
+		return nil
+	}
+
+	exp1 := time.Now().AddDate(1, 4, 0)
+	exp2 := time.Now().AddDate(0, 11, 0)
+	exp3 := time.Now().AddDate(2, 0, 0)
+	exp4 := time.Now().AddDate(1, 1, 0)
+	exp5 := time.Now().AddDate(0, 8, 0)
+	exp6 := time.Now().AddDate(1, 6, 0)
+
+	medicines := []domain.MedicineStock{
+		{
+			ItemName:    "Oxytetracycline 20% LA (Terramycin)",
+			Category:    "Antibiotics",
+			Quantity:    15,
+			Unit:        "vials (100ml)",
+			MinStock:    5,
+			CostPerUnit: 680,
+			Supplier:    "Zoetis Animal Health",
+			BatchNumber: "OXY-2026-08",
+			ExpiryDate:  &exp1,
+			Location:    "Medicine Cabinet A",
+			Notes:       "Broad-spectrum long-acting antibiotic for respiratory and systemic infections",
+		},
+		{
+			ItemName:    "Pen-Strep (Penicillin + Streptomycin)",
+			Category:    "Antibiotics",
+			Quantity:    8,
+			Unit:        "vials (100ml)",
+			MinStock:    4,
+			CostPerUnit: 450,
+			Supplier:    "Univet Agri",
+			BatchNumber: "PNS-2026-11",
+			ExpiryDate:  &exp2,
+			Location:    "Clinic Refrigerator",
+			Notes:       "Treatment for bacterial enteritis, mastitis, and wound infections",
+		},
+		{
+			ItemName:    "Hemorrhagic Septicemia Vaccine (HS)",
+			Category:    "Vaccines",
+			Quantity:    25,
+			Unit:        "doses (50ml)",
+			MinStock:    10,
+			CostPerUnit: 850,
+			Supplier:    "Bureau of Animal Industry",
+			BatchNumber: "HSV-2026-03",
+			ExpiryDate:  &exp3,
+			Location:    "Clinic Refrigerator",
+			Notes:       "Mandatory annual vaccination for cattle and water buffalo",
+		},
+		{
+			ItemName:    "Clostridial 8-Way (Blackleg Vaccine)",
+			Category:    "Vaccines",
+			Quantity:    12,
+			Unit:        "doses (100ml)",
+			MinStock:    5,
+			CostPerUnit: 1200,
+			Supplier:    "Boehringer Ingelheim",
+			BatchNumber: "CLO-2026-09",
+			ExpiryDate:  &exp1,
+			Location:    "Clinic Refrigerator",
+			Notes:       "Protects against Blackleg, malignant edema, and enterotoxemia",
+		},
+		{
+			ItemName:    "Vitamin B-Complex + Iron Injection",
+			Category:    "Vitamins & Supplements",
+			Quantity:    20,
+			Unit:        "vials (100ml)",
+			MinStock:    5,
+			CostPerUnit: 390,
+			Supplier:    "Belman Agri",
+			BatchNumber: "VBC-2026-05",
+			ExpiryDate:  &exp3,
+			Location:    "Medicine Cabinet B",
+			Notes:       "Appetite stimulant, recovery from illness and anemia prevention",
+		},
+		{
+			ItemName:    "Calcium Borogluconate 25%",
+			Category:    "Vitamins & Supplements",
+			Quantity:    6,
+			Unit:        "bottles (500ml)",
+			MinStock:    3,
+			CostPerUnit: 520,
+			Supplier:    "Progressive Vet",
+			BatchNumber: "CAL-2026-02",
+			ExpiryDate:  &exp4,
+			Location:    "Medicine Cabinet B",
+			Notes:       "Emergency treatment for milk fever and hypocalcemia in pregnant/lactating ruminants",
+		},
+		{
+			ItemName:    "Ivermectin 1% Injectable",
+			Category:    "Dewormers (Purga)",
+			Quantity:    14,
+			Unit:        "vials (50ml)",
+			MinStock:    4,
+			CostPerUnit: 650,
+			Supplier:    "Merial Animal Health",
+			BatchNumber: "IVM-2026-12",
+			ExpiryDate:  &exp3,
+			Location:    "Medicine Cabinet A",
+			Notes:       "Broad spectrum parasite control for gastrointestinal worms and mange/ticks",
+		},
+		{
+			ItemName:    "Albendazole 10% Oral Suspension",
+			Category:    "Dewormers (Purga)",
+			Quantity:    5,
+			Unit:        "liters (1L)",
+			MinStock:    2,
+			CostPerUnit: 950,
+			Supplier:    "Univet Agri",
+			BatchNumber: "ALB-2026-07",
+			ExpiryDate:  &exp4,
+			Location:    "Storage Shelf 1",
+			Notes:       "Oral dewormer against liver flukes and roundworms",
+		},
+		{
+			ItemName:    "Flunixin Meglumine (Banamine)",
+			Category:    "Anti-inflammatory & Pain",
+			Quantity:    7,
+			Unit:        "vials (50ml)",
+			MinStock:    3,
+			CostPerUnit: 780,
+			Supplier:    "Zoetis Animal Health",
+			BatchNumber: "FNX-2026-04",
+			ExpiryDate:  &exp5,
+			Location:    "Medicine Cabinet A",
+			Notes:       "Potent non-steroidal anti-inflammatory for acute fever and visceral pain",
+		},
+		{
+			ItemName:    "Povidone Iodine 10% Antiseptic Solution",
+			Category:    "Wound Care & Antiseptics",
+			Quantity:    10,
+			Unit:        "gallons (1gal)",
+			MinStock:    2,
+			CostPerUnit: 480,
+			Supplier:    "PhilPharma Supply",
+			BatchNumber: "PVI-2026-01",
+			ExpiryDate:  &exp6,
+			Location:    "Storage Shelf 2",
+			Notes:       "Navel dipping for newborns, surgical scrub, and wound disinfection",
+		},
+		{
+			ItemName:    "Antibacterial Topical Wound Spray",
+			Category:    "Wound Care & Antiseptics",
+			Quantity:    18,
+			Unit:        "spray cans (400ml)",
+			MinStock:    5,
+			CostPerUnit: 320,
+			Supplier:    "AgriPro Vet",
+			BatchNumber: "WSP-2026-06",
+			ExpiryDate:  &exp6,
+			Location:    "Treatment Area Shelf",
+			Notes:       "Fly repellent and antiseptic barrier for cuts, castrations, and dehorning",
+		},
+		{
+			ItemName:    "Disposable Syringes with Needle (10ml, 18G)",
+			Category:    "General Supplies",
+			Quantity:    150,
+			Unit:        "pcs",
+			MinStock:    50,
+			CostPerUnit: 12,
+			Supplier:    "Terumo Med",
+			BatchNumber: "SYR-2026-20",
+			Location:    "Storage Cabinet C",
+			Notes:       "Sterile single-use veterinary syringes",
+		},
+	}
+
+	for _, m := range medicines {
+		if err := db.Create(&m).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func resolvePostgresDSN() string {
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {
@@ -155,10 +334,11 @@ func InitDatabase() error {
 			AND table_name IN (
 				'roles','permissions','role_permissions','users','livestocks','rfid_tags',
 				'health_records','vaccinations','breeding_records','feed_records',
-				'finances','weight_records','notifications','rfid_activities'
+				'finances','weight_records','notifications','rfid_activities',
+				'medicine_stocks'
 			)
 		`).Scan(&tableCount).Error
-		if checkErr != nil || tableCount < 14 {
+		if checkErr != nil || tableCount < 15 {
 			shouldMigrate = true
 		}
 	}
@@ -178,6 +358,7 @@ func InitDatabase() error {
 			&domain.WeightRecord{},
 			&domain.Notification{},
 			&domain.RFIDActivity{},
+			&domain.MedicineStock{},
 		)
 		if err != nil {
 			return fmt.Errorf("failed to migrate database: %w", err)
@@ -187,6 +368,9 @@ func InitDatabase() error {
 	DB = database
 	if err := SeedDefaultUsers(database); err != nil {
 		return fmt.Errorf("failed to seed default users: %w", err)
+	}
+	if err := SeedDefaultMedicines(database); err != nil {
+		log.Printf("Warning: failed to seed default medicines: %v", err)
 	}
 	log.Println("Database connection established and migrated successfully")
 	return nil
