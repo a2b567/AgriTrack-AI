@@ -389,20 +389,12 @@ func InitDatabase() error {
 
 func EnsureDatabase() error {
 	if DB != nil {
-		if sqlDB, err := DB.DB(); err == nil {
-			if err := sqlDB.Ping(); err == nil {
-				return nil
-			}
-		}
+		return nil
 	}
 	dbMu.Lock()
 	defer dbMu.Unlock()
 	if DB != nil {
-		if sqlDB, err := DB.DB(); err == nil {
-			if err := sqlDB.Ping(); err == nil {
-				return nil
-			}
-		}
+		return nil
 	}
 	return InitDatabase()
 }
