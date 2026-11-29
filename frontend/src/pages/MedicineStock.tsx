@@ -815,8 +815,8 @@ export default function MedicineStock() {
                 </div>
               </div>
 
-              {/* Quantity, Min Stock, Unit Cost */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {/* Quantity & Min Stock */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="med_quantity" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
                     Quantity *
@@ -847,23 +847,6 @@ export default function MedicineStock() {
                     placeholder="5"
                     value={formData.min_stock}
                     onChange={(e) => setFormData({ ...formData, min_stock: e.target.value })}
-                    className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="med_cost_per_unit" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
-                    Cost per Unit (₱)
-                  </Label>
-                  <Input
-                    id="med_cost_per_unit"
-                    name="med_cost_per_unit"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    value={formData.cost_per_unit}
-                    onChange={(e) => setFormData({ ...formData, cost_per_unit: e.target.value })}
                     className="bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
                   />
                 </div>
