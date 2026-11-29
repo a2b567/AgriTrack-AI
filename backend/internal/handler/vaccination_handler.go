@@ -4,6 +4,7 @@ import (
 	"backend/internal/domain"
 	"backend/internal/service"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
@@ -24,7 +25,7 @@ func (h *VaccinationHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.service.CreateVaccination(&v); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create vaccination"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create vaccination", "details": err.Error()})
 		return
 	}
 
@@ -38,4 +39,20 @@ func (h *VaccinationHandler) GetAll(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, vaccinations)
+}
+
+func (h *VaccinationHandler) Delete(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid vaccination ID"})
+		return
+	}
+
+	if err := h.service.DeleteVaccination(uint(id)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete vaccination", "details": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Vaccination record deleted successfully"})
 }

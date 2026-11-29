@@ -68,7 +68,7 @@ func NewRouter(serveStatic bool) *gin.Engine {
 	// Setup Services
 	authService := service.NewAuthService(userRepo)
 	livestockService := service.NewLivestockService(livestockRepo)
-	vaccinationService := service.NewVaccinationService(vaccinationRepo, financeRepo)
+	vaccinationService := service.NewVaccinationService(vaccinationRepo, financeRepo, medicineRepo)
 	breedingService := service.NewBreedingService(breedingRepo)
 	feedService := service.NewFeedService(feedRepo, financeRepo)
 	analyticsService := service.NewAnalyticsService(analyticsRepo)
@@ -129,6 +129,7 @@ func NewRouter(serveStatic bool) *gin.Engine {
 		{
 			vaccinationRoutes.POST("/", vaccinationHandler.Create)
 			vaccinationRoutes.GET("/", vaccinationHandler.GetAll)
+			vaccinationRoutes.DELETE("/:id", vaccinationHandler.Delete)
 		}
 
 		// Breeding Routes
