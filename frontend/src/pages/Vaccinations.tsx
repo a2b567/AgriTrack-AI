@@ -936,38 +936,44 @@ export default function Vaccinations() {
 
       {/* Administer Medicine Modal (Verified Animal Record + Medicine Selector + Timestamp) */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="relative w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-7 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
+            {/* Close Button */}
             <button
               onClick={() => setShowAddModal(false)}
-              className="absolute top-4 right-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="absolute top-5 right-5 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors"
               aria-label="Close modal"
             >
               <X className="h-5 w-5" />
             </button>
 
-            <div className="flex items-center gap-3 mb-5">
-              <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                <Syringe className="h-5 w-5" />
+            {/* Modal Header */}
+            <div className="flex items-center gap-3.5 mb-6 pr-8">
+              <div className="p-3 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-500/20 shrink-0">
+                <Syringe className="h-6 w-6" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-                  Administer Medicine & Log Health
+                <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                  Administer Medicine & Health Log
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Verify animal record, select medicine from stock inventory, and record exact timestamp.
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                  I-verify ang hayop, piliin ang gamot na ibabawas sa imbentaryo, at itala ang eksaktong oras.
                 </p>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-5">
               {/* STEP 1: VERIFIED ANIMAL RECORD */}
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20 space-y-3">
+              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-950/15 p-4 sm:p-5 space-y-3.5 transition-all">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                    Step 1: Verified Animal Record (Record ng Hayop) *
-                  </Label>
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold text-xs ring-1 ring-emerald-500/30">
+                      1
+                    </span>
+                    <Label className="text-xs sm:text-sm font-bold text-emerald-950 dark:text-emerald-300 uppercase tracking-wide">
+                      Verified Animal Record (Hayop na Gagamutin) *
+                    </Label>
+                  </div>
                   {scannedAnimal && (
                     <button
                       type="button"
@@ -975,81 +981,81 @@ export default function Vaccinations() {
                         setScannedAnimal(null)
                         setFormData((prev) => ({ ...prev, animal_id: "" }))
                       }}
-                      className="text-xs text-rose-500 hover:underline font-medium"
+                      className="text-xs text-rose-500 hover:text-rose-600 hover:underline font-semibold transition-colors"
                     >
-                      Scan / Select Different Animal
+                      Palitan ang Hayop
                     </button>
                   )}
                 </div>
 
                 {scannedAnimal ? (
                   /* Verified Animal Record Card */
-                  <div className="bg-white p-3.5 rounded-xl border border-emerald-300 dark:bg-slate-900 dark:border-emerald-700/60 shadow-sm space-y-2.5">
-                    <div className="flex items-center gap-3">
+                  <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-emerald-500/30 dark:border-emerald-500/30 p-4 shadow-sm space-y-3">
+                    <div className="flex items-center gap-3.5">
                       {scannedAnimal.image_url ? (
                         <img
                           src={scannedAnimal.image_url}
                           alt={scannedAnimal.animal_code}
-                          className="h-14 w-14 rounded-xl object-cover border border-emerald-300 shrink-0"
+                          className="h-16 w-16 rounded-2xl object-cover border-2 border-emerald-400/50 shadow-sm shrink-0"
                         />
                       ) : (
-                        <div className="h-14 w-14 rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 flex items-center justify-center font-bold text-sm shrink-0">
-                          <Tractor className="h-7 w-7" />
+                        <div className="h-16 w-16 rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 flex items-center justify-center font-bold text-sm shrink-0 border border-emerald-300/40">
+                          <Tractor className="h-8 w-8" />
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-extrabold text-lg text-slate-900 dark:text-white">
                             Tag: {scannedAnimal.animal_code}
                           </span>
-                          <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            {scannedAnimal.health_status || "Healthy"}
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shadow-sm ${getStatusBadgeClass(scannedAnimal.breeding_status || scannedAnimal.health_status)}`}>
+                            {scannedAnimal.breeding_status || scannedAnimal.health_status || "Healthy"}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
-                          {scannedAnimal.species} • {scannedAnimal.breed || "Standard"} • {scannedAnimal.gender || "Unspecified"}
+                        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                          {scannedAnimal.species} • {scannedAnimal.breed || "Standard Breed"} • {scannedAnimal.gender === "Female" ? "♀ Babae" : "♂ Lalaki"}
                         </p>
                         {scannedAnimal.rfid_number && (
-                          <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                             RFID: {scannedAnimal.rfid_number}
                           </p>
                         )}
                       </div>
-                      <div className="h-8 w-8 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                      <div className="h-9 w-9 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0 shadow-sm">
                         <CheckCircle2 className="h-5 w-5" />
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                      <div>
-                        <span className="text-slate-400 block text-[10px]">Age:</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    <div className="grid grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                      <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Edad (Age):</span>
+                        <span className="font-bold text-slate-900 dark:text-slate-100 mt-0.5 block">
                           {calculateAge(scannedAnimal.birth_date)}
                         </span>
                       </div>
-                      <div>
-                        <span className="text-slate-400 block text-[10px]">Weight:</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Timbang:</span>
+                        <span className="font-bold text-slate-900 dark:text-slate-100 mt-0.5 block">
                           {scannedAnimal.weight ? `${scannedAnimal.weight} kg` : "—"}
                         </span>
                       </div>
-                      <div>
-                        <span className="text-slate-400 block text-[10px]">Status:</span>
-                        <span className={`inline-block px-1.5 py-0.2 rounded text-[10px] font-medium ${getStatusBadgeClass(scannedAnimal.breeding_status || scannedAnimal.health_status)}`}>
-                          {scannedAnimal.breeding_status || scannedAnimal.health_status || "Active"}
+                      <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Kalusugan:</span>
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+                          {scannedAnimal.health_status || "Healthy"}
                         </span>
                       </div>
                     </div>
 
                     {/* Confirmation Callout */}
-                    <div className="bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg text-emerald-800 dark:text-emerald-300 text-[11px] flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800/40">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <span><strong>Tama ang Hayop:</strong> Maaari mo nang piliin ang gamot na ibibigay sa ibaba.</span>
+                    <div className="bg-emerald-500/10 dark:bg-emerald-500/15 p-2.5 rounded-xl text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 border border-emerald-500/20">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span><strong>Tama ang Hayop:</strong> Handa na para sa pagpapainom o pag-administer ng gamot sa ibaba.</span>
                     </div>
                   </div>
                 ) : (
                   /* Scan or Select Animal Inputs */
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     <div className="flex items-center gap-2">
                       <div className="relative flex-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -1057,7 +1063,7 @@ export default function Vaccinations() {
                           id="modalScanTagInput"
                           name="modalScanTagInput"
                           autoComplete="off"
-                          placeholder="Scan RFID wand or type Animal Code (e.g. 045)..."
+                          placeholder="I-scan ang RFID o i-type ang Animal Code (e.g. 010)..."
                           value={tagSearchInput}
                           onChange={(e) => setTagSearchInput(e.target.value)}
                           onKeyDown={(e) => {
@@ -1066,40 +1072,40 @@ export default function Vaccinations() {
                               handleTagLookup(tagSearchInput, false)
                             }
                           }}
-                          className="pl-9 h-10 border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          className="pl-9 h-11 border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white rounded-xl"
                         />
                       </div>
                       <Button
                         type="button"
                         onClick={() => handleTagLookup(tagSearchInput, false)}
                         disabled={!tagSearchInput.trim() || isSearchingTag}
-                        className="bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 h-10"
+                        className="bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 h-11 px-4 rounded-xl font-semibold shadow-sm"
                       >
-                        Lookup
+                        {isSearchingTag ? "Searching..." : "Lookup"}
                       </Button>
                       <Button
                         type="button"
                         onClick={() => setIsCameraOpen(true)}
                         variant="outline"
-                        className="border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 shrink-0 h-10"
-                        title="Scan with Camera"
-                        aria-label="Scan with Camera"
+                        className="border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 shrink-0 h-11 px-3 rounded-xl"
+                        title="Scan gamit ang Camera"
+                        aria-label="Scan gamit ang Camera"
                       >
-                        <Camera className="h-4 w-4" />
+                        <Camera className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                       </Button>
                     </div>
 
                     {scanMessage && (
-                      <p className={`text-xs font-medium ${scanMessage.type === "success" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                      <p className={`text-xs font-semibold px-2 ${scanMessage.type === "success" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                         {scanMessage.text}
                       </p>
                     )}
 
                     {/* Or Dropdown Select Animal */}
                     <div className="pt-1">
-                      <span className="text-[11px] text-slate-400 block mb-1">
-                        Or select animal from registered list:
-                      </span>
+                      <Label htmlFor="animalSelect" className="text-xs text-slate-500 dark:text-slate-400 block mb-1.5 font-medium">
+                        O pumili mula sa listahan ng nakarehistrong hayop:
+                      </Label>
                       <select
                         id="animalSelect"
                         name="animalSelect"
@@ -1115,12 +1121,12 @@ export default function Vaccinations() {
                             }))
                           }
                         }}
-                        className="flex h-9 w-full rounded-md border border-slate-300 bg-white px-3 py-1 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        className="flex h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       >
-                        <option value="">-- Choose Animal Patient --</option>
+                        <option value="">-- Pumili ng Hayop --</option>
                         {animals.map((a) => (
                           <option key={a.id} value={a.id}>
-                            Code: {a.animal_code} (RFID: {a.rfid_number || "none"}) - {a.species} {a.breed ? `(${a.breed})` : ""} - {a.weight}kg
+                            Tag: {a.animal_code} {a.animal_name ? `(${a.animal_name})` : ""} - {a.species} ({a.breed || "Standard"}) • {a.weight}kg
                           </option>
                         ))}
                       </select>
@@ -1130,20 +1136,24 @@ export default function Vaccinations() {
               </div>
 
               {/* STEP 2: MEDICINE SELECTION FROM STOCK INVENTORY */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="med_select" className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                    <Pill className="h-4 w-4 text-indigo-500" />
-                    Step 2: Choose Medicine to Administer (Pumili ng Gamot) *
-                  </Label>
+              <div className="rounded-2xl border border-indigo-500/20 bg-indigo-50/40 dark:border-indigo-500/20 dark:bg-indigo-950/15 p-4 sm:p-5 space-y-3.5 transition-all">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 font-bold text-xs ring-1 ring-indigo-500/30">
+                      2
+                    </span>
+                    <Label htmlFor="med_select" className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+                      Select Medicine & Dosage (Pumili ng Gamot) *
+                    </Label>
+                  </div>
                   {selectedMed && (
                     <span
-                      className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-xs font-bold px-2.5 py-1 rounded-full shadow-sm ${
                         selectedMed.quantity <= 0
-                          ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                          ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-300/40"
                           : selectedMed.quantity <= selectedMed.min_stock
-                          ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-                          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                          ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/40"
+                          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300/40"
                       }`}
                     >
                       Available: {selectedMed.quantity} {selectedMed.unit}
@@ -1151,44 +1161,46 @@ export default function Vaccinations() {
                   )}
                 </div>
 
-                <select
-                  id="med_select"
-                  name="med_select"
-                  value={formData.medicine_id}
-                  onChange={(e) => handleMedicineChange(e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-                >
-                  <option value="">-- Choose from Medicine Stock Inventory --</option>
-                  {medicines.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      [{m.category}] {m.item_name} — In Stock: {m.quantity} {m.unit} (₱{m.cost_per_unit}/unit)
-                    </option>
-                  ))}
-                </select>
+                <div className="space-y-1.5">
+                  <select
+                    id="med_select"
+                    name="med_select"
+                    value={formData.medicine_id}
+                    onChange={(e) => handleMedicineChange(e.target.value)}
+                    className="flex h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                  >
+                    <option value="">-- Pumili mula sa Medicine Stock Inventory --</option>
+                    {medicines.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        [{m.category}] {m.item_name} — In Stock: {m.quantity} {m.unit} (₱{m.cost_per_unit}/unit)
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
                 {/* Or Custom Medicine Name if not in inventory */}
                 {!formData.medicine_id && (
                   <div className="space-y-1.5 pt-1">
-                    <Label htmlFor="custom_vaccine_name" className="text-xs text-slate-500 dark:text-slate-400">
-                      Or type custom / outside medicine name:
+                    <Label htmlFor="custom_vaccine_name" className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                      O mag-type ng pangalan ng gamot (kung wala sa imbentaryo):
                     </Label>
                     <Input
                       id="custom_vaccine_name"
                       name="custom_vaccine_name"
                       autoComplete="off"
-                      placeholder="e.g. Rabies Vaccine, Vitamin B-Complex"
+                      placeholder="e.g. Rabies Vaccine, Vitamin B-Complex..."
                       value={formData.vaccine_name}
                       onChange={(e) => setFormData({ ...formData, vaccine_name: e.target.value })}
-                      className="bg-white dark:bg-slate-900 text-sm"
+                      className="bg-white dark:bg-slate-900 text-sm h-10 rounded-xl"
                     />
                   </div>
                 )}
 
-                {/* Dose, Unit & Cost */}
+                {/* Dose, Unit & Cost in 3 neat columns */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <Label htmlFor="admin_dose" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Dose Amount *
+                      Dose Amount (Dosis) *
                     </Label>
                     <Input
                       id="admin_dose"
@@ -1199,60 +1211,70 @@ export default function Vaccinations() {
                       required
                       value={formData.dose}
                       onChange={(e) => handleDoseChange(e.target.value)}
-                      className="bg-white dark:bg-slate-900"
+                      className="bg-white dark:bg-slate-900 h-10 rounded-xl font-bold"
                     />
                   </div>
 
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <Label htmlFor="admin_dose_unit" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Packaging / Unit
                     </Label>
                     <Input
                       id="admin_dose_unit"
                       name="admin_dose_unit"
-                      placeholder="vial, dose, ml, bottle"
+                      placeholder="e.g. dose, ml, vial"
                       value={formData.dose_unit}
                       onChange={(e) => setFormData({ ...formData, dose_unit: e.target.value })}
-                      className="bg-white dark:bg-slate-900"
+                      className="bg-white dark:bg-slate-900 h-10 rounded-xl"
                     />
                   </div>
 
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <Label htmlFor="admin_cost" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Total Cost (₱)
+                      Total Cost (Halaga)
                     </Label>
-                    <Input
-                      id="admin_cost"
-                      name="admin_cost"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={formData.cost}
-                      onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
-                      className="bg-white dark:bg-slate-900 font-semibold"
-                    />
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">₱</span>
+                      <Input
+                        id="admin_cost"
+                        name="admin_cost"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.cost}
+                        onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
+                        className="bg-white dark:bg-slate-900 pl-7 h-10 rounded-xl font-bold text-emerald-600 dark:text-emerald-400"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* STEP 3: ADMINISTRATION TIMESTAMP (PETSA AT ORAS) */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="admin_date_given" className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                    <Clock className="h-4 w-4 text-emerald-500" />
-                    Step 3: Administration Timestamp (Petsa at Oras kung Kailan Binigay) *
-                  </Label>
+              <div className="rounded-2xl border border-amber-500/20 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-950/15 p-4 sm:p-5 space-y-3.5 transition-all">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold text-xs ring-1 ring-amber-500/30">
+                      3
+                    </span>
+                    <Label htmlFor="admin_date_given" className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+                      Administration Time & Details (Petsa at Oras) *
+                    </Label>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setFormData((prev) => ({ ...prev, date_given: getCurrentDateTimeLocal() }))}
-                    className="text-xs text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1"
+                    className="text-xs text-amber-700 dark:text-amber-400 hover:underline font-semibold flex items-center gap-1 transition-colors"
                   >
-                    <RotateCcw className="h-3 w-3" /> Set to Now (Kasalukuyang Oras)
+                    <RotateCcw className="h-3.5 w-3.5" /> Gamitin ang Kasalukuyang Oras (Set to Now)
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="admin_date_given" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Petsa at Oras kung Kailan Binigay *
+                    </Label>
                     <Input
                       id="admin_date_given"
                       name="admin_date_given"
@@ -1260,16 +1282,16 @@ export default function Vaccinations() {
                       required
                       value={formData.date_given}
                       onChange={(e) => setFormData({ ...formData, date_given: e.target.value })}
-                      className="bg-white dark:bg-slate-900 font-medium"
+                      className="bg-white dark:bg-slate-900 h-10 rounded-xl font-medium"
                     />
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Recorded as: <strong>{formatTimestamp(formData.date_given).full}</strong>
+                      Nakatala bilang: <strong className="text-slate-700 dark:text-slate-200">{formatTimestamp(formData.date_given).full}</strong>
                     </p>
                   </div>
 
-                  <div className="space-y-1">
-                    <Label htmlFor="admin_next_due_date" className="text-xs text-slate-600 dark:text-slate-400">
-                      Next Due Date (Follow-up / Booster)
+                  <div className="space-y-1.5">
+                    <Label htmlFor="admin_next_due_date" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Susunod na Bakuna / Booster (Next Due Date)
                     </Label>
                     <Input
                       id="admin_next_due_date"
@@ -1277,15 +1299,15 @@ export default function Vaccinations() {
                       type="date"
                       value={formData.next_due_date}
                       onChange={(e) => setFormData({ ...formData, next_due_date: e.target.value })}
-                      className="bg-white dark:bg-slate-900"
+                      className="bg-white dark:bg-slate-900 h-10 rounded-xl"
                     />
                   </div>
                 </div>
 
                 {/* Notes */}
-                <div className="space-y-1 pt-1">
+                <div className="space-y-1.5 pt-1">
                   <Label htmlFor="admin_notes" className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                    Notes / Observations
+                    Mga Tala / Obserbasyon (Notes & Symptoms)
                   </Label>
                   <textarea
                     id="admin_notes"
@@ -1294,25 +1316,26 @@ export default function Vaccinations() {
                     placeholder="e.g. Injected intramuscularly for cough; normal body temperature; follow up in 3 days."
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    className="w-full rounded-md border border-slate-300 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs sm:text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddModal(false)}
                   disabled={submitting}
+                  className="rounded-xl px-5 h-11 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={submitting || !formData.animal_id}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                  className="rounded-xl px-6 h-11 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold shadow-lg shadow-emerald-950/20 transition-all"
                 >
                   {submitting ? (
                     <>
