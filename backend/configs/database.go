@@ -84,11 +84,6 @@ func SeedDefaultUsers(db *gorm.DB) error {
 }
 
 func SeedDefaultMedicines(db *gorm.DB) error {
-	var count int64
-	if err := db.Model(&domain.MedicineStock{}).Count(&count).Error; err == nil && count > 0 {
-		return nil
-	}
-
 	exp1 := time.Now().AddDate(1, 4, 0)
 	exp2 := time.Now().AddDate(0, 11, 0)
 	exp3 := time.Now().AddDate(2, 0, 0)
@@ -98,30 +93,68 @@ func SeedDefaultMedicines(db *gorm.DB) error {
 
 	medicines := []domain.MedicineStock{
 		{
-			ItemName:    "Oxytetracycline 20% LA (Terramycin)",
-			Category:    "Antibiotics",
-			Quantity:    15,
-			Unit:        "vials (100ml)",
-			MinStock:    5,
-			CostPerUnit: 680,
-			Supplier:    "Zoetis Animal Health",
-			BatchNumber: "OXY-2026-08",
-			ExpiryDate:  &exp1,
-			Location:    "Medicine Cabinet A",
-			Notes:       "Broad-spectrum long-acting antibiotic for respiratory and systemic infections",
+			ItemName:     "Oxytetracycline 20% LA (Pang-Kambing at Baka)",
+			Category:     "Antibiotics",
+			Quantity:     15,
+			Unit:         "vials (100ml)",
+			MinStock:     5,
+			CostPerUnit:  0,
+			Supplier:     "Zoetis Animal Health",
+			BatchNumber:  "OXY-2026-08",
+			ExpiryDate:   &exp1,
+			Location:     "Medicine Cabinet A",
+			DosageAmount: 0.5,
+			DosageWeight: 10,
+			DosageUnit:   "ml",
+			Notes:        "[DOSE: 0.5ml/10kg] Long-acting antibiotic para sa ubo, sipon, at impeksyon sa kambing at baka. Dosis: 0.5 ml kada 10 kg.",
 		},
 		{
-			ItemName:    "Pen-Strep (Penicillin + Streptomycin)",
-			Category:    "Antibiotics",
-			Quantity:    8,
-			Unit:        "vials (100ml)",
-			MinStock:    4,
-			CostPerUnit: 450,
-			Supplier:    "Univet Agri",
-			BatchNumber: "PNS-2026-11",
-			ExpiryDate:  &exp2,
-			Location:    "Clinic Refrigerator",
-			Notes:       "Treatment for bacterial enteritis, mastitis, and wound infections",
+			ItemName:     "Ivermectin 1% Injectable (Purga sa Bulate at Galis)",
+			Category:     "Dewormers (Purga)",
+			Quantity:     20,
+			Unit:         "vials (50ml)",
+			MinStock:     5,
+			CostPerUnit:  0,
+			Supplier:     "Univet Agri",
+			BatchNumber:  "IVM-2026-12",
+			ExpiryDate:   &exp3,
+			Location:     "Medicine Cabinet A",
+			DosageAmount: 0.5,
+			DosageWeight: 10,
+			DosageUnit:   "ml",
+			Notes:        "[DOSE: 0.5ml/10kg] Pang-purga sa gastrointestinal worms, garapata, at galis ng kambing. Dosis: 0.5 ml bawat 10 kg.",
+		},
+		{
+			ItemName:     "Oxytetracycline 20% LA (Terramycin)",
+			Category:     "Antibiotics",
+			Quantity:     15,
+			Unit:         "vials (100ml)",
+			MinStock:     5,
+			CostPerUnit:  0,
+			Supplier:     "Zoetis Animal Health",
+			BatchNumber:  "OXY-2026-08",
+			ExpiryDate:   &exp1,
+			Location:     "Medicine Cabinet A",
+			DosageAmount: 0.5,
+			DosageWeight: 10,
+			DosageUnit:   "ml",
+			Notes:        "[DOSE: 0.5ml/10kg] Broad-spectrum long-acting antibiotic para sa respiratory and systemic infections. Dosis: 0.5 ml kada 10 kg.",
+		},
+		{
+			ItemName:     "Pen-Strep (Penicillin + Streptomycin)",
+			Category:     "Antibiotics",
+			Quantity:     8,
+			Unit:         "vials (100ml)",
+			MinStock:     4,
+			CostPerUnit:  0,
+			Supplier:     "Univet Agri",
+			BatchNumber:  "PNS-2026-11",
+			ExpiryDate:   &exp2,
+			Location:     "Clinic Refrigerator",
+			DosageAmount: 1.0,
+			DosageWeight: 10,
+			DosageUnit:   "ml",
+			Notes:        "[DOSE: 1ml/10kg] Treatment for bacterial enteritis, mastitis, and wound infections. Dosis: 1 ml kada 10 kg.",
 		},
 		{
 			ItemName:    "Hemorrhagic Septicemia Vaccine (HS)",
@@ -255,9 +288,19 @@ func SeedDefaultMedicines(db *gorm.DB) error {
 	}
 
 	for _, m := range medicines {
-		if err := db.Create(&m).Error; err != nil {
-			return err
+		var existing domain.MedicineStock
+		if err := db.Where("item_name = ?", m.ItemName).First(&existing).Error; err == nil {
+			if existing.DosageWeight == 0 && m.DosageWeight > 0 {
+				db.Model(&existing).Updates(map[string]interface{}{
+					"dosage_amount": m.DosageAmount,
+					"dosage_weight": m.DosageWeight,
+					"dosage_unit":   m.DosageUnit,
+					"notes":         m.Notes,
+				})
+			}
+			continue
 		}
+		_ = db.Create(&m)
 	}
 	return nil
 }
@@ -389,6 +432,13 @@ func InitDatabase() error {
 			return fmt.Errorf("failed to migrate database: %w", err)
 		}
 	}
+
+	// Ensure dosage columns exist on medicine_stocks table
+	_ = database.Exec(`
+		ALTER TABLE medicine_stocks ADD COLUMN IF NOT EXISTS dosage_amount NUMERIC DEFAULT 0;
+		ALTER TABLE medicine_stocks ADD COLUMN IF NOT EXISTS dosage_weight NUMERIC DEFAULT 0;
+		ALTER TABLE medicine_stocks ADD COLUMN IF NOT EXISTS dosage_unit VARCHAR(50) DEFAULT 'ml';
+	`).Error
 
 	DB = database
 	if err := SeedDefaultUsers(database); err != nil {
