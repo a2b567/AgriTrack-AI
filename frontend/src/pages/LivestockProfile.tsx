@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Tractor, QrCode, ArrowLeft, Scale, Plus, X, Radio, Pencil, Download, Camera } from "lucide-react"
+import { Tractor, QrCode, ArrowLeft, Scale, Plus, X, Radio, Pencil, Download, Camera, Trash2, AlertTriangle } from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 import { QRCodeSVG } from "qrcode.react"
 import html2canvas from "html2canvas"
@@ -28,6 +28,9 @@ export default function LivestockProfile() {
   const [weightInput, setWeightInput] = useState("")
 
   const [showEditModal, setShowEditModal] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [statusUpdating, setStatusUpdating] = useState(false)
   const [isDownloadingQr, setIsDownloadingQr] = useState(false)
   const [isCompressing, setIsCompressing] = useState(false)
   const qrCardRef = useRef<HTMLDivElement>(null)
@@ -159,6 +162,35 @@ export default function LivestockProfile() {
     }
   }
 
+  const handleQuickStatusChange = async (newStatus: string) => {
+    if (!animal || animal.health_status === newStatus) return
+    setStatusUpdating(true)
+    try {
+      await api.put(`/livestock/${id}`, {
+        ...animal,
+        health_status: newStatus,
+      })
+      setAnimal((prev: any) => ({ ...prev, health_status: newStatus }))
+    } catch (error) {
+      console.error("Failed to update status", error)
+      alert("Hindi na-update ang status ng hayop.")
+    } finally {
+      setStatusUpdating(false)
+    }
+  }
+
+  const handleDeleteAnimal = async () => {
+    setIsDeleting(true)
+    try {
+      await api.delete(`/livestock/${id}`)
+      navigate("/livestock", { replace: true })
+    } catch (error) {
+      console.error("Failed to delete animal", error)
+      alert("Hindi nabura ang hayop. Pakisubukang muli.")
+      setIsDeleting(false)
+    }
+  }
+
   const downloadQrCard = async () => {
     if (!qrCardRef.current || !animal) return
 
@@ -220,9 +252,28 @@ export default function LivestockProfile() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{animal.animal_code}</h3>
-                <span className={`rounded-full border px-3 py-0.5 text-xs font-semibold shadow-sm ${getStatusBadgeClass(animal.health_status)}`}>
-                  {animal.health_status || "Healthy"}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={animal.health_status || "Healthy"}
+                    disabled={statusUpdating}
+                    onChange={(e) => handleQuickStatusChange(e.target.value)}
+                    className={`rounded-full border px-3 py-1 text-xs font-bold shadow-sm cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${getStatusBadgeClass(animal.health_status)}`}
+                    title="I-click para baguhin ang status (e.g. Sold, Deceased, Healthy)"
+                  >
+                    {STATUS_OPTIONS.map((opt) => (
+                      <option
+                        key={opt.value}
+                        value={opt.value}
+                        className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-medium"
+                      >
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  {statusUpdating && (
+                    <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Updating...</span>
+                  )}
+                </div>
                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                   animal.gender === "Female"
                     ? "bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300"
@@ -244,9 +295,18 @@ export default function LivestockProfile() {
             </div>
           </div>
 
-          <Button onClick={openEditModal} className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shrink-0">
-            <Pencil className="h-4 w-4 mr-2" /> Edit Animal Details
-          </Button>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Button onClick={openEditModal} className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shrink-0">
+              <Pencil className="h-4 w-4 mr-2" /> Edit Details
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setShowDeleteModal(true)}
+              className="border-rose-300 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/40 shrink-0"
+            >
+              <Trash2 className="h-4 w-4 mr-2" /> Delete Record
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -648,6 +708,55 @@ export default function LivestockProfile() {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Animal Confirmation Modal */}
+      {showDeleteModal && animal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
+            <div className="flex items-start gap-4">
+              <div className="h-12 w-12 rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Burahin ang Animal Record?
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+                  Sigurado ka bang nais mong tanggalin si <strong className="text-slate-900 dark:text-white font-mono">{animal.animal_code}</strong> ({animal.species} - {animal.breed || "Standard"})?
+                </p>
+                <div className="mt-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                  <p className="font-semibold flex items-center gap-1.5">
+                    💡 Paalala:
+                  </p>
+                  <p>
+                    Kung ang hayop ay <strong>naibenta na</strong> o <strong>namatay na</strong>, maaari mo ring palitan ang Status nito sa <strong>"Sold"</strong> o <strong>"Deceased"</strong> sa halip na burahin upang hindi mawala ang talaan sa farm.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDeleting}
+                onClick={() => setShowDeleteModal(false)}
+                className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Kanselahin
+              </Button>
+              <Button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleDeleteAnimal}
+                className="bg-rose-600 hover:bg-rose-500 text-white font-semibold shadow-lg shadow-rose-900/20"
+              >
+                {isDeleting ? "Binubura..." : "Oo, Burahin"}
+              </Button>
+            </div>
           </div>
         </div>
       )}

@@ -49,6 +49,8 @@ export const STATUS_OPTIONS = [
   { value: "Pambenta", label: "Pambenta (For Sale / Market)" },
   { value: "Sick", label: "Sick (May Sakit)" },
   { value: "Under Treatment", label: "Under Treatment (Ginagamot)" },
+  { value: "Sold", label: "Sold (Naibenta na)" },
+  { value: "Deceased", label: "Deceased (Dead / Namatay na)" },
 ] as const
 
 export function getStatusBadgeClass(status?: string): string {
@@ -69,6 +71,12 @@ export function getStatusBadgeClass(status?: string): string {
       return "border-rose-500/40 bg-rose-100 text-rose-800 dark:border-rose-500/50 dark:bg-rose-500/20 dark:text-rose-200"
     case "under treatment":
       return "border-orange-500/40 bg-orange-100 text-orange-800 dark:border-orange-500/50 dark:bg-orange-500/20 dark:text-orange-200"
+    case "sold":
+      return "border-indigo-500/40 bg-indigo-100 text-indigo-800 dark:border-indigo-500/50 dark:bg-indigo-500/20 dark:text-indigo-200 font-bold"
+    case "deceased":
+    case "dead":
+    case "namatay":
+      return "border-slate-400 bg-slate-200 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 font-medium"
     default:
       return "border-emerald-500/40 bg-emerald-100 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-500/20 dark:text-emerald-200"
   }

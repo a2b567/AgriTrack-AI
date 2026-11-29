@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Search, Plus, X, Camera, Tractor } from "lucide-react"
+import { Search, Plus, X, Camera, Tractor, Trash2, AlertTriangle } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import {
   calculateAge,
@@ -37,6 +37,9 @@ export default function LivestockPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("ALL")
   const [isCompressing, setIsCompressing] = useState(false)
+  const [deletingAnimal, setDeletingAnimal] = useState<Livestock | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [statusUpdatingId, setStatusUpdatingId] = useState<number | null>(null)
 
   const [formData, setFormData] = useState({
     animal_code: "",
@@ -76,6 +79,40 @@ export default function LivestockPage() {
       console.error("Failed to fetch livestock", error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleQuickStatusChange = async (animal: Livestock, newStatus: string) => {
+    if (animal.health_status === newStatus) return
+    setStatusUpdatingId(animal.id)
+    try {
+      await api.put(`/livestock/${animal.id}`, {
+        ...animal,
+        health_status: newStatus,
+      })
+      setAnimals(prev =>
+        prev.map(a => (a.id === animal.id ? { ...a, health_status: newStatus } : a))
+      )
+    } catch (error) {
+      console.error("Failed to update animal status", error)
+      alert("Hindi na-update ang status ng hayop. Pakisubukang muli.")
+    } finally {
+      setStatusUpdatingId(null)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deletingAnimal) return
+    setIsDeleting(true)
+    try {
+      await api.delete(`/livestock/${deletingAnimal.id}`)
+      setAnimals(prev => prev.filter(a => a.id !== deletingAnimal.id))
+      setDeletingAnimal(null)
+    } catch (error) {
+      console.error("Failed to delete animal", error)
+      alert("Hindi nabura ang hayop. Pakisubukang muli.")
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -331,19 +368,49 @@ export default function LivestockPage() {
                         {animal.rfid_number || "None"}
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold shadow-sm inline-block ${getStatusBadgeClass(animal.health_status)}`}>
-                          {animal.health_status || "Healthy"}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={animal.health_status || "Healthy"}
+                            disabled={statusUpdatingId === animal.id}
+                            onChange={(e) => handleQuickStatusChange(animal, e.target.value)}
+                            className={`rounded-full border px-2.5 py-1 text-xs font-bold shadow-sm cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${getStatusBadgeClass(animal.health_status)}`}
+                            title="I-click para baguhin ang status (e.g. Sold, Deceased, Healthy)"
+                          >
+                            {STATUS_OPTIONS.map((opt) => (
+                              <option
+                                key={opt.value}
+                                value={opt.value}
+                                className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-medium"
+                              >
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          {statusUpdatingId === animal.id && (
+                            <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Updating...</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:text-white dark:hover:bg-slate-700"
-                          onClick={() => navigate(`/livestock/${animal.id}`)}
-                        >
-                          View
-                        </Button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 px-2.5 font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:text-white dark:hover:bg-slate-700"
+                            onClick={() => navigate(`/livestock/${animal.id}`)}
+                          >
+                            View
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
+                            title="Burahin ang animal record"
+                            onClick={() => setDeletingAnimal(animal)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -570,6 +637,55 @@ export default function LivestockPage() {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deletingAnimal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
+            <div className="flex items-start gap-4">
+              <div className="h-12 w-12 rounded-full bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Burahin ang Animal Record?
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+                  Sigurado ka bang nais mong tanggalin si <strong className="text-slate-900 dark:text-white font-mono">{deletingAnimal.animal_code}</strong> ({deletingAnimal.species} - {deletingAnimal.breed || "Standard"})?
+                </p>
+                <div className="mt-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                  <p className="font-semibold flex items-center gap-1.5">
+                    💡 Paalala:
+                  </p>
+                  <p>
+                    Kung ang hayop ay <strong>naibenta na</strong> o <strong>namatay na</strong>, maaari mo ring palitan ang Status sa <strong>"Sold"</strong> o <strong>"Deceased"</strong> upang manatili ang kasaysayan nito sa database.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDeleting}
+                onClick={() => setDeletingAnimal(null)}
+                className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Kanselahin
+              </Button>
+              <Button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="bg-rose-600 hover:bg-rose-500 text-white font-semibold shadow-lg shadow-rose-900/20"
+              >
+                {isDeleting ? "Binubura..." : "Oo, Burahin"}
+              </Button>
+            </div>
           </div>
         </div>
       )}
