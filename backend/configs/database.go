@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -270,6 +271,10 @@ func resolvePostgresDSN() string {
 		databaseURL = os.Getenv("DIRECT_URL")
 	}
 	if databaseURL != "" {
+		// Use port 6543 (Supabase Transaction Pooler) to avoid EMAXCONNSESSION max client limits in serverless
+		if strings.Contains(databaseURL, "pooler.supabase.com:5432") {
+			databaseURL = strings.Replace(databaseURL, ":5432", ":6543", 1)
+		}
 		return databaseURL
 	}
 
@@ -319,9 +324,15 @@ func InitDatabase() error {
 	}
 
 	if sqlDB, err := database.DB(); err == nil {
-		sqlDB.SetMaxOpenConns(5)
-		sqlDB.SetMaxIdleConns(2)
-		sqlDB.SetConnMaxLifetime(5 * time.Minute)
+		if os.Getenv("VERCEL") != "" {
+			sqlDB.SetMaxOpenConns(3)
+			sqlDB.SetMaxIdleConns(1)
+			sqlDB.SetConnMaxLifetime(1 * time.Minute)
+		} else {
+			sqlDB.SetMaxOpenConns(5)
+			sqlDB.SetMaxIdleConns(2)
+			sqlDB.SetConnMaxLifetime(5 * time.Minute)
+		}
 	}
 
 	shouldMigrate := !usingPostgres || os.Getenv("RUN_MIGRATIONS") == "true"
