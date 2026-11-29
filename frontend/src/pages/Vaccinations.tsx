@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from "react"
+import { useSearchParams } from "react-router-dom"
 import api from "@/services/api"
 import {
   Syringe,
   Plus,
   Search,
-  ScanBarcode,
   Radio,
   Pill,
   Calendar,
@@ -14,31 +14,36 @@ import {
   Loader2,
   Tractor,
   Camera,
-  Coins,
-  ArrowRight,
   Download,
+  Clock,
+  Sparkles,
+  ShieldCheck,
+  RotateCcw,
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Html5Qrcode } from "html5-qrcode"
+import { calculateAge, getStatusBadgeClass } from "@/lib/livestockUtils"
 
-interface AnimalOption {
+export interface AnimalOption {
   id: number
   animal_code: string
   rfid_number: string
   barcode_number?: string
+  animal_name?: string
   species: string
   breed: string
   gender: string
   weight: number
   health_status: string
+  breeding_status?: string
   birth_date?: string
   image_url?: string
 }
 
-interface MedicineStockOption {
+export interface MedicineStockOption {
   id: number
   item_name: string
   category: string
@@ -50,7 +55,7 @@ interface MedicineStockOption {
   location?: string
 }
 
-interface VaccinationRecord {
+export interface VaccinationRecord {
   id: number
   animal_id: number
   animal?: AnimalOption
@@ -66,7 +71,38 @@ interface VaccinationRecord {
   notes?: string
 }
 
+// Get current date and time formatted for input type="datetime-local" (YYYY-MM-DDTHH:mm)
+function getCurrentDateTimeLocal(): string {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, "0")
+  const day = String(now.getDate()).padStart(2, "0")
+  const hours = String(now.getHours()).padStart(2, "0")
+  const minutes = String(now.getMinutes()).padStart(2, "0")
+  return `${year}-${month}-${day}T${hours}:${minutes}`
+}
+
+// Format timestamp for display in table and cards
+function formatTimestamp(isoStr?: string | null): { date: string; time: string; full: string } {
+  if (!isoStr) return { date: "—", time: "", full: "—" }
+  const d = new Date(isoStr)
+  if (isNaN(d.getTime())) return { date: "Invalid date", time: "", full: "Invalid date" }
+
+  const date = d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+  const time = d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })
+  return { date, time, full: `${date} • ${time}` }
+}
+
 export default function Vaccinations() {
+  const [searchParams] = useSearchParams()
   const [vaccinations, setVaccinations] = useState<VaccinationRecord[]>([])
   const [animals, setAnimals] = useState<AnimalOption[]>([])
   const [medicines, setMedicines] = useState<MedicineStockOption[]>([])
@@ -84,7 +120,7 @@ export default function Vaccinations() {
   const [scannedAnimal, setScannedAnimal] = useState<AnimalOption | null>(null)
   const [tagSearchInput, setTagSearchInput] = useState("")
   const [isSearchingTag, setIsSearchingTag] = useState(false)
-  const [scanMessage, setScanMessage] = useState<string | null>(null)
+  const [scanMessage, setScanMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
   // Camera Scanner Modal
   const [isCameraOpen, setIsCameraOpen] = useState(false)
@@ -99,7 +135,7 @@ export default function Vaccinations() {
     dose: "1",
     dose_unit: "dose",
     cost: "0",
-    date_given: new Date().toISOString().split("T")[0],
+    date_given: getCurrentDateTimeLocal(),
     next_due_date: "",
     notes: "",
   })
@@ -118,9 +154,31 @@ export default function Vaccinations() {
         api.get("/livestock/"),
         api.get("/medicines/"),
       ])
+      const fetchedAnimals: AnimalOption[] = Array.isArray(animRes.data) ? animRes.data : []
       setVaccinations(Array.isArray(vacRes.data) ? vacRes.data : [])
-      setAnimals(Array.isArray(animRes.data) ? animRes.data : [])
+      setAnimals(fetchedAnimals)
       setMedicines(Array.isArray(medRes.data) ? medRes.data : [])
+
+      // If URL has ?scan= or ?animal_id=, auto identify and open modal
+      const scanParam = searchParams.get("scan") || searchParams.get("animal_id")
+      if (scanParam && fetchedAnimals.length > 0) {
+        const q = scanParam.trim().toLowerCase()
+        const matched = fetchedAnimals.find(
+          (a) =>
+            a.animal_code?.toLowerCase() === q ||
+            a.rfid_number?.toLowerCase() === q ||
+            a.id.toString() === q
+        )
+        if (matched) {
+          setScannedAnimal(matched)
+          setFormData((prev) => ({
+            ...prev,
+            animal_id: matched.id.toString(),
+            date_given: getCurrentDateTimeLocal(),
+          }))
+          setShowAddModal(true)
+        }
+      }
     } catch (err) {
       console.error("Failed to fetch medical & health data:", err)
     } finally {
@@ -136,9 +194,12 @@ export default function Vaccinations() {
   useEffect(() => {
     if (!isCameraOpen) {
       if (scannerRef.current) {
-        scannerRef.current.stop().catch(() => {}).then(() => {
-          scannerRef.current = null
-        })
+        scannerRef.current
+          .stop()
+          .catch(() => {})
+          .then(() => {
+            scannerRef.current = null
+          })
       }
       return
     }
@@ -151,7 +212,7 @@ export default function Vaccinations() {
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 250, height: 250 } },
         (decodedText) => {
-          handleTagLookup(decodedText)
+          handleTagLookup(decodedText, true) // auto-open modal on camera match!
           setIsCameraOpen(false)
         },
         () => {}
@@ -167,8 +228,8 @@ export default function Vaccinations() {
     }
   }, [isCameraOpen, animals])
 
-  // Lookup animal by RFID, barcode, or code
-  const handleTagLookup = (query: string) => {
+  // Lookup animal by RFID, barcode, or code, and optionally pop up the treatment modal
+  const handleTagLookup = (query: string, autoOpenModal = true) => {
     const q = query.trim().toLowerCase()
     if (!q) return
 
@@ -185,11 +246,25 @@ export default function Vaccinations() {
 
     if (found) {
       setScannedAnimal(found)
-      setFormData((prev) => ({ ...prev, animal_id: found.id.toString() }))
+      setFormData((prev) => ({
+        ...prev,
+        animal_id: found.id.toString(),
+        date_given: getCurrentDateTimeLocal(), // set fresh current timestamp
+      }))
       setTagSearchInput("")
-      setScanMessage(`Matched Animal ${found.animal_code} (${found.species})`)
+      setScanMessage({
+        type: "success",
+        text: `Animal Verified: Code ${found.animal_code} (${found.species} • ${found.breed || "Standard"})`,
+      })
+      if (autoOpenModal) {
+        setShowAddModal(true)
+      }
     } else {
-      setScanMessage(`Tag or Code "${query}" not found in livestock records.`)
+      setScanMessage({
+        type: "error",
+        text: `Tag / Code "${query}" was not found. Make sure the animal is registered first.`,
+      })
+      alert(`Animal with Tag / Code "${query}" not found in livestock records. Please register the animal first.`)
     }
     setIsSearchingTag(false)
   }
@@ -234,9 +309,18 @@ export default function Vaccinations() {
   const handleOpenModalWithAnimal = (animal?: AnimalOption) => {
     if (animal) {
       setScannedAnimal(animal)
-      setFormData((prev) => ({ ...prev, animal_id: animal.id.toString() }))
+      setFormData((prev) => ({
+        ...prev,
+        animal_id: animal.id.toString(),
+        date_given: getCurrentDateTimeLocal(),
+      }))
     } else {
       setScannedAnimal(null)
+      setFormData((prev) => ({
+        ...prev,
+        animal_id: "",
+        date_given: getCurrentDateTimeLocal(),
+      }))
     }
     setScanMessage(null)
     setTagSearchInput("")
@@ -251,23 +335,16 @@ export default function Vaccinations() {
       return
     }
 
-    if (!formData.vaccine_name) {
-      alert("Please select or enter a medicine / vaccine name.")
+    if (!formData.vaccine_name && !formData.medicine_id) {
+      alert("Please select a medicine or enter a treatment name.")
       return
     }
 
-    // Check if stock is sufficient
-    if (selectedMed) {
-      const doseNum = parseFloat(formData.dose) || 1
-      if (selectedMed.quantity <= 0) {
-        if (!window.confirm(`Warning: '${selectedMed.item_name}' is currently OUT OF STOCK (0 left). Continue anyway?`)) {
-          return
-        }
-      } else if (selectedMed.quantity < doseNum) {
-        if (!window.confirm(`Warning: Requested dose (${doseNum}) exceeds available stock (${selectedMed.quantity} ${selectedMed.unit}). Proceed?`)) {
-          return
-        }
-      }
+    if (selectedMed && selectedMed.quantity <= 0) {
+      const confirmProceed = window.confirm(
+        `Warning: ${selectedMed.item_name} has 0 stock remaining in Medicine Stock inventory. Proceed anyway?`
+      )
+      if (!confirmProceed) return
     }
 
     try {
@@ -275,11 +352,11 @@ export default function Vaccinations() {
       const payload: any = {
         animal_id: parseInt(formData.animal_id),
         vaccine_name: formData.vaccine_name.trim(),
-        vaccine_type: formData.vaccine_type || "Vaccine",
+        vaccine_type: formData.vaccine_type || "Vaccines",
         cost: parseFloat(formData.cost) || 0,
         dose: parseFloat(formData.dose) || 1,
         dose_unit: formData.dose_unit || "unit",
-        date_given: new Date(formData.date_given).toISOString(),
+        date_given: new Date(formData.date_given).toISOString(), // Full timestamp with date and time
         notes: formData.notes.trim(),
       }
 
@@ -294,12 +371,12 @@ export default function Vaccinations() {
       await api.post("/vaccinations/", payload)
 
       setShowAddModal(false)
-      fetchData() // Refresh records and updated medicine stock!
+      await fetchData() // Refresh records and updated medicine stock!
 
       alert(
-        `Successfully logged treatment for ${scannedAnimal?.animal_code || `Animal #${formData.animal_id}`}! ${
-          formData.medicine_id ? "Inventory stock was automatically deducted." : ""
-        }`
+        `Successfully logged treatment for ${scannedAnimal?.animal_code || `Animal #${formData.animal_id}`} at ${
+          formatTimestamp(formData.date_given).full
+        }! ${formData.medicine_id ? "Inventory stock was automatically deducted." : ""}`
       )
 
       // Reset
@@ -312,7 +389,7 @@ export default function Vaccinations() {
         dose: "1",
         dose_unit: "dose",
         cost: "0",
-        date_given: new Date().toISOString().split("T")[0],
+        date_given: getCurrentDateTimeLocal(),
         next_due_date: "",
         notes: "",
       })
@@ -339,44 +416,31 @@ export default function Vaccinations() {
   // Filtered List
   const filteredRecords = useMemo(() => {
     return vaccinations.filter((v) => {
-      const q = searchQuery.toLowerCase().trim()
-      const animCode = v.animal?.animal_code?.toLowerCase() || v.animal_id.toString()
-      const animRfid = v.animal?.rfid_number?.toLowerCase() || ""
-      const vacName = v.vaccine_name?.toLowerCase() || ""
-      const vacType = v.vaccine_type?.toLowerCase() || ""
-      const notes = v.notes?.toLowerCase() || ""
-
-      const matchesSearch =
-        !q ||
-        animCode.includes(q) ||
-        animRfid.includes(q) ||
-        vacName.includes(q) ||
-        vacType.includes(q) ||
-        notes.includes(q)
-
-      const matchesCategory =
+      const matchCat =
         categoryFilter === "ALL" ||
         v.vaccine_type?.toLowerCase() === categoryFilter.toLowerCase()
 
-      return matchesSearch && matchesCategory
-    })
-  }, [vaccinations, searchQuery, categoryFilter])
+      const q = searchQuery.toLowerCase().trim()
+      const matchSearch =
+        !q ||
+        v.animal?.animal_code?.toLowerCase().includes(q) ||
+        v.animal?.rfid_number?.toLowerCase().includes(q) ||
+        v.vaccine_name?.toLowerCase().includes(q) ||
+        v.notes?.toLowerCase().includes(q)
 
-  // KPIs
+      return matchCat && matchSearch
+    })
+  }, [vaccinations, categoryFilter, searchQuery])
+
+  // Statistics
   const stats = useMemo(() => {
     const totalRecords = vaccinations.length
-    let totalCost = 0
-    let vaccinesCount = 0
-    let antibioticsCount = 0
-
-    vaccinations.forEach((v) => {
-      totalCost += v.cost || 0
-      const type = (v.vaccine_type || "").toLowerCase()
-      if (type.includes("vaccin")) vaccinesCount++
-      if (type.includes("antibiotic") || type.includes("deworm")) antibioticsCount++
-    })
-
-    return { totalRecords, totalCost, vaccinesCount, antibioticsCount }
+    const totalCost = vaccinations.reduce((sum, v) => sum + (v.cost || 0), 0)
+    const vaccinesCount = vaccinations.filter(
+      (v) => v.vaccine_type?.toLowerCase() === "vaccine" || v.vaccine_type?.toLowerCase() === "vaccines"
+    ).length
+    const medsCount = totalRecords - vaccinesCount
+    return { totalRecords, totalCost, vaccinesCount, medsCount }
   }, [vaccinations])
 
   const exportToCSV = () => {
@@ -389,7 +453,7 @@ export default function Vaccinations() {
       "Category",
       "Dose Administered",
       "Cost (PHP)",
-      "Date Given",
+      "Date & Time Given",
       "Next Due Date",
       "Notes",
     ]
@@ -403,8 +467,8 @@ export default function Vaccinations() {
       `"${v.vaccine_type || ""}"`,
       `"${v.dose || 1} ${v.dose_unit || ""}"`,
       v.cost || 0,
-      v.date_given ? new Date(v.date_given).toLocaleDateString() : "",
-      v.next_due_date ? new Date(v.next_due_date).toLocaleDateString() : "N/A",
+      `"${formatTimestamp(v.date_given).full}"`,
+      v.next_due_date ? `"${formatTimestamp(v.next_due_date).date}"` : "N/A",
       `"${(v.notes || "").replace(/"/g, '""')}"`,
     ])
 
@@ -419,7 +483,7 @@ export default function Vaccinations() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div className="space-y-6 max-w-7xl mx-auto pb-12 min-w-0">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -482,8 +546,7 @@ export default function Vaccinations() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && tagSearchInput.trim()) {
                       e.preventDefault()
-                      handleTagLookup(tagSearchInput)
-                      setShowAddModal(true)
+                      handleTagLookup(tagSearchInput, true)
                     }
                   }}
                   className="pl-9 h-11 border-indigo-200 bg-white dark:border-indigo-800/60 dark:bg-slate-800 dark:text-white"
@@ -493,8 +556,7 @@ export default function Vaccinations() {
               <Button
                 onClick={() => {
                   if (tagSearchInput.trim()) {
-                    handleTagLookup(tagSearchInput)
-                    setShowAddModal(true)
+                    handleTagLookup(tagSearchInput, true)
                   } else {
                     setIsCameraOpen(true)
                   }
@@ -503,7 +565,7 @@ export default function Vaccinations() {
               >
                 {tagSearchInput.trim() ? (
                   <>
-                    <ArrowRight className="mr-2 h-4 w-4" /> Identify & Treat
+                    <ShieldCheck className="mr-2 h-4 w-4" /> Identify & Give Medicine
                   </>
                 ) : (
                   <>
@@ -559,7 +621,7 @@ export default function Vaccinations() {
                 Medicines & Dewormers
               </p>
               <h3 className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">
-                {stats.antibioticsCount}
+                {stats.medsCount}
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">Antibiotics and parasite control</p>
             </div>
@@ -575,28 +637,25 @@ export default function Vaccinations() {
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 Total Medical Expenses
               </p>
-              <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-                ₱{stats.totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <h3 className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
+                ₱{stats.totalCost.toFixed(2)}
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">Logged treatment costs</p>
             </div>
             <div className="h-12 w-12 rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 flex items-center justify-center">
-              <Coins className="h-6 w-6" />
+              <Sparkles className="h-6 w-6" />
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Main Records Table Card */}
-      <Card className="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <CardHeader className="py-4 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+      {/* Main Table Card */}
+      <Card className="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+        <CardHeader className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
-                id="searchRecordInput"
-                name="searchRecordInput"
-                autoComplete="off"
                 placeholder="Search by animal code, RFID, medicine name, or notes..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -616,7 +675,7 @@ export default function Vaccinations() {
                 className="flex h-9 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
                 <option value="ALL">All Categories</option>
-                <option value="Vaccine">Vaccines</option>
+                <option value="Vaccines">Vaccines</option>
                 <option value="Antibiotics">Antibiotics</option>
                 <option value="Dewormers (Purga)">Dewormers (Purga)</option>
                 <option value="Vitamins & Supplements">Vitamins & Supplements</option>
@@ -666,113 +725,125 @@ export default function Vaccinations() {
                     <th className="px-4 py-3 font-semibold">Category</th>
                     <th className="px-4 py-3 font-semibold">Dose Given</th>
                     <th className="px-4 py-3 font-semibold">Cost (₱)</th>
-                    <th className="px-4 py-3 font-semibold">Date Given</th>
+                    <th className="px-4 py-3 font-semibold">Timestamp Given (Petsa at Oras)</th>
                     <th className="px-4 py-3 font-semibold">Next Due Date</th>
                     <th className="px-4 py-3 text-right font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredRecords.map((v) => (
-                    <tr
-                      key={v.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
-                    >
-                      {/* Animal Info */}
-                      <td className="px-5 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          {v.animal?.image_url ? (
-                            <img
-                              src={v.animal.image_url}
-                              alt={v.animal.animal_code}
-                              className="h-10 w-10 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
-                            />
-                          ) : (
-                            <div className="h-10 w-10 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
-                              <Tractor className="h-5 w-5" />
-                            </div>
-                          )}
-                          <div>
-                            <span className="font-bold text-slate-900 dark:text-white block">
-                              {v.animal?.animal_code ? `Code: ${v.animal.animal_code}` : `Animal #${v.animal_id}`}
-                            </span>
-                            <div className="text-xs text-slate-500 dark:text-slate-400">
-                              {v.animal?.species || "Livestock"} {v.animal?.breed ? `• ${v.animal.breed}` : ""}
-                            </div>
-                            {v.animal?.rfid_number && (
-                              <span className="text-[11px] font-mono text-slate-400">
-                                RFID: {v.animal.rfid_number}
+                  {filteredRecords.map((v) => {
+                    const ts = formatTimestamp(v.date_given)
+                    return (
+                      <tr
+                        key={v.id}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        {/* Animal Info */}
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <div className="flex items-center gap-3">
+                            {v.animal?.image_url ? (
+                              <img
+                                src={v.animal.image_url}
+                                alt={v.animal.animal_code}
+                                className="h-10 w-10 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                              />
+                            ) : (
+                              <div className="h-10 w-10 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
+                                <Tractor className="h-5 w-5" />
+                              </div>
+                            )}
+                            <div>
+                              <span className="font-bold text-slate-900 dark:text-white block">
+                                {v.animal?.animal_code ? `Code: ${v.animal.animal_code}` : `Animal #${v.animal_id}`}
                               </span>
-                            )}
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {v.animal?.species || "Livestock"} {v.animal?.breed ? `• ${v.animal.breed}` : ""}
+                              </div>
+                              {v.animal?.rfid_number && (
+                                <span className="text-[11px] font-mono text-slate-400">
+                                  RFID: {v.animal.rfid_number}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Medicine Info */}
-                      <td className="px-5 py-4">
-                        <div className="flex items-start gap-2">
-                          <Pill className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                          <div>
-                            <span className="font-bold text-slate-900 dark:text-white block">
-                              {v.vaccine_name}
-                            </span>
-                            {v.notes && (
-                              <p className="text-xs text-slate-500 dark:text-slate-400 italic line-clamp-1 mt-0.5">
-                                {v.notes}
-                              </p>
-                            )}
+                        {/* Medicine Info */}
+                        <td className="px-5 py-4">
+                          <div className="flex items-start gap-2">
+                            <Pill className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                            <div>
+                              <span className="font-bold text-slate-900 dark:text-white block">
+                                {v.vaccine_name}
+                              </span>
+                              {v.notes && (
+                                <p className="text-xs text-slate-500 dark:text-slate-400 italic line-clamp-1 mt-0.5">
+                                  {v.notes}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Category Badge */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
-                          {v.vaccine_type || "General"}
-                        </span>
-                      </td>
-
-                      {/* Dose */}
-                      <td className="px-4 py-4 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
-                        {v.dose || 1} {v.dose_unit || "unit"}
-                      </td>
-
-                      {/* Cost */}
-                      <td className="px-4 py-4 whitespace-nowrap font-semibold text-slate-900 dark:text-white">
-                        ₱{v.cost ? v.cost.toFixed(2) : "0.00"}
-                      </td>
-
-                      {/* Date Given */}
-                      <td className="px-4 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
-                        {new Date(v.date_given).toLocaleDateString()}
-                      </td>
-
-                      {/* Next Due Date */}
-                      <td className="px-4 py-4 whitespace-nowrap text-xs">
-                        {v.next_due_date ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                            <Calendar className="h-3.5 w-3.5" />
-                            {new Date(v.next_due_date).toLocaleDateString()}
+                        {/* Category Badge */}
+                        <td className="px-4 py-4 whitespace-nowrap">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
+                            {v.vaccine_type || "General"}
                           </span>
-                        ) : (
-                          <span className="text-slate-400 italic">None</span>
-                        )}
-                      </td>
+                        </td>
 
-                      {/* Action */}
-                      <td className="px-4 py-4 whitespace-nowrap text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(v.id)}
-                          className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                          title="Delete record"
-                          aria-label="Delete record"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                        {/* Dose */}
+                        <td className="px-4 py-4 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
+                          {v.dose || 1} {v.dose_unit || "unit"}
+                        </td>
+
+                        {/* Cost */}
+                        <td className="px-4 py-4 whitespace-nowrap font-semibold text-slate-900 dark:text-white">
+                          ₱{v.cost ? v.cost.toFixed(2) : "0.00"}
+                        </td>
+
+                        {/* Exact Timestamp Given */}
+                        <td className="px-4 py-4 whitespace-nowrap">
+                          <div className="space-y-0.5">
+                            <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
+                              <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                              {ts.date}
+                            </div>
+                            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono flex items-center gap-1.5">
+                              <Clock className="h-3 w-3" />
+                              {ts.time}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Next Due Date */}
+                        <td className="px-4 py-4 whitespace-nowrap text-xs">
+                          {v.next_due_date ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                              <Calendar className="h-3.5 w-3.5" />
+                              {formatTimestamp(v.next_due_date).date}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 italic">None</span>
+                          )}
+                        </td>
+
+                        {/* Action */}
+                        <td className="px-4 py-4 whitespace-nowrap text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(v.id)}
+                            className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                            title="Delete record"
+                            aria-label="Delete record"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -780,10 +851,10 @@ export default function Vaccinations() {
         </CardContent>
       </Card>
 
-      {/* Administer Medicine Modal */}
+      {/* Administer Medicine Modal (Verified Animal Record + Medicine Selector + Timestamp) */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl my-8">
+          <div className="relative w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
             <button
               onClick={() => setShowAddModal(false)}
               className="absolute top-4 right-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
@@ -801,17 +872,18 @@ export default function Vaccinations() {
                   Administer Medicine & Log Health
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Scan animal tag, select medicine from stock inventory, and auto-deduct quantity.
+                  Verify animal record, select medicine from stock inventory, and record exact timestamp.
                 </p>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Animal Scanner & Selector Section */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/50 space-y-3">
+              {/* STEP 1: VERIFIED ANIMAL RECORD */}
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20 space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                    Step 1: Animal Patient (Scan / Select) *
+                  <Label className="text-xs font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    Step 1: Verified Animal Record (Record ng Hayop) *
                   </Label>
                   {scannedAnimal && (
                     <button
@@ -820,49 +892,80 @@ export default function Vaccinations() {
                         setScannedAnimal(null)
                         setFormData((prev) => ({ ...prev, animal_id: "" }))
                       }}
-                      className="text-xs text-rose-500 hover:underline"
+                      className="text-xs text-rose-500 hover:underline font-medium"
                     >
-                      Clear Selection
+                      Scan / Select Different Animal
                     </button>
                   )}
                 </div>
 
                 {scannedAnimal ? (
-                  /* Scanned Animal Profile Card */
-                  <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-emerald-300 dark:bg-slate-900 dark:border-emerald-700/60 shadow-sm">
-                    {scannedAnimal.image_url ? (
-                      <img
-                        src={scannedAnimal.image_url}
-                        alt={scannedAnimal.animal_code}
-                        className="h-12 w-12 rounded-xl object-cover border border-emerald-300 shrink-0"
-                      />
-                    ) : (
-                      <div className="h-12 w-12 rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 flex items-center justify-center font-bold text-sm shrink-0">
-                        <Tractor className="h-6 w-6" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-base text-slate-900 dark:text-white">
-                          Code: {scannedAnimal.animal_code}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                          {scannedAnimal.health_status || "Healthy"}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
-                        {scannedAnimal.species} ({scannedAnimal.breed || "Standard"}) • {scannedAnimal.gender} • {scannedAnimal.weight} kg
-                      </p>
-                      {scannedAnimal.rfid_number && (
-                        <p className="text-[11px] font-mono text-slate-400">
-                          RFID: {scannedAnimal.rfid_number}
-                        </p>
+                  /* Verified Animal Record Card */
+                  <div className="bg-white p-3.5 rounded-xl border border-emerald-300 dark:bg-slate-900 dark:border-emerald-700/60 shadow-sm space-y-2.5">
+                    <div className="flex items-center gap-3">
+                      {scannedAnimal.image_url ? (
+                        <img
+                          src={scannedAnimal.image_url}
+                          alt={scannedAnimal.animal_code}
+                          className="h-14 w-14 rounded-xl object-cover border border-emerald-300 shrink-0"
+                        />
+                      ) : (
+                        <div className="h-14 w-14 rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 flex items-center justify-center font-bold text-sm shrink-0">
+                          <Tractor className="h-7 w-7" />
+                        </div>
                       )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-lg text-slate-900 dark:text-white">
+                            Tag: {scannedAnimal.animal_code}
+                          </span>
+                          <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            {scannedAnimal.health_status || "Healthy"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                          {scannedAnimal.species} • {scannedAnimal.breed || "Standard"} • {scannedAnimal.gender || "Unspecified"}
+                        </p>
+                        {scannedAnimal.rfid_number && (
+                          <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            RFID: {scannedAnimal.rfid_number}
+                          </p>
+                        )}
+                      </div>
+                      <div className="h-8 w-8 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="h-5 w-5" />
+                      </div>
                     </div>
-                    <CheckCircle2 className="h-6 w-6 text-emerald-500 shrink-0" />
+
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                      <div>
+                        <span className="text-slate-400 block text-[10px]">Age:</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          {calculateAge(scannedAnimal.birth_date)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px]">Weight:</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          {scannedAnimal.weight ? `${scannedAnimal.weight} kg` : "—"}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px]">Status:</span>
+                        <span className={`inline-block px-1.5 py-0.2 rounded text-[10px] font-medium ${getStatusBadgeClass(scannedAnimal.breeding_status || scannedAnimal.health_status)}`}>
+                          {scannedAnimal.breeding_status || scannedAnimal.health_status || "Active"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Confirmation Callout */}
+                    <div className="bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg text-emerald-800 dark:text-emerald-300 text-[11px] flex items-center gap-1.5 border border-emerald-200 dark:border-emerald-800/40">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span><strong>Tama ang Hayop:</strong> Maaari mo nang piliin ang gamot na ibibigay sa ibaba.</span>
+                    </div>
                   </div>
                 ) : (
-                  /* Scanner & Selection Inputs */
+                  /* Scan or Select Animal Inputs */
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
                       <div className="relative flex-1">
@@ -877,7 +980,7 @@ export default function Vaccinations() {
                           onKeyDown={(e) => {
                             if (e.key === "Enter" && tagSearchInput.trim()) {
                               e.preventDefault()
-                              handleTagLookup(tagSearchInput)
+                              handleTagLookup(tagSearchInput, false)
                             }
                           }}
                           className="pl-9 h-10 border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white"
@@ -885,7 +988,7 @@ export default function Vaccinations() {
                       </div>
                       <Button
                         type="button"
-                        onClick={() => handleTagLookup(tagSearchInput)}
+                        onClick={() => handleTagLookup(tagSearchInput, false)}
                         disabled={!tagSearchInput.trim() || isSearchingTag}
                         className="bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 h-10"
                       >
@@ -904,8 +1007,8 @@ export default function Vaccinations() {
                     </div>
 
                     {scanMessage && (
-                      <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                        {scanMessage}
+                      <p className={`text-xs font-medium ${scanMessage.type === "success" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                        {scanMessage.text}
                       </p>
                     )}
 
@@ -922,12 +1025,16 @@ export default function Vaccinations() {
                           const a = animals.find((item) => item.id.toString() === e.target.value)
                           if (a) {
                             setScannedAnimal(a)
-                            setFormData((prev) => ({ ...prev, animal_id: a.id.toString() }))
+                            setFormData((prev) => ({
+                              ...prev,
+                              animal_id: a.id.toString(),
+                              date_given: getCurrentDateTimeLocal(),
+                            }))
                           }
                         }}
                         className="flex h-9 w-full rounded-md border border-slate-300 bg-white px-3 py-1 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                       >
-                        <option value="">-- Choose Animal --</option>
+                        <option value="">-- Choose Animal Patient --</option>
                         {animals.map((a) => (
                           <option key={a.id} value={a.id}>
                             Code: {a.animal_code} (RFID: {a.rfid_number || "none"}) - {a.species} {a.breed ? `(${a.breed})` : ""} - {a.weight}kg
@@ -939,11 +1046,12 @@ export default function Vaccinations() {
                 )}
               </div>
 
-              {/* Medicine Selection from Inventory (Connected to Stock) */}
+              {/* STEP 2: MEDICINE SELECTION FROM STOCK INVENTORY */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/50 space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="med_select" className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                    Step 2: Select Medicine from Stock Inventory *
+                  <Label htmlFor="med_select" className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <Pill className="h-4 w-4 text-indigo-500" />
+                    Step 2: Choose Medicine to Administer (Pumili ng Gamot) *
                   </Label>
                   {selectedMed && (
                     <span
@@ -988,132 +1096,148 @@ export default function Vaccinations() {
                       placeholder="e.g. Rabies Vaccine, Vitamin B-Complex"
                       value={formData.vaccine_name}
                       onChange={(e) => setFormData({ ...formData, vaccine_name: e.target.value })}
-                      className="bg-white dark:bg-slate-900"
+                      className="bg-white dark:bg-slate-900 text-sm"
                     />
                   </div>
                 )}
-              </div>
 
-              {/* Dose, Unit & Cost */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="admin_dose" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Dose Amount *
-                  </Label>
-                  <Input
-                    id="admin_dose"
-                    name="admin_dose"
-                    type="number"
-                    step="0.1"
-                    min="0.1"
-                    required
-                    value={formData.dose}
-                    onChange={(e) => handleDoseChange(e.target.value)}
-                    className="bg-white dark:bg-slate-900"
-                  />
-                </div>
+                {/* Dose, Unit & Cost */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div className="space-y-1">
+                    <Label htmlFor="admin_dose" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Dose Amount *
+                    </Label>
+                    <Input
+                      id="admin_dose"
+                      name="admin_dose"
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      required
+                      value={formData.dose}
+                      onChange={(e) => handleDoseChange(e.target.value)}
+                      className="bg-white dark:bg-slate-900"
+                    />
+                  </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="admin_dose_unit" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Packaging / Unit
-                  </Label>
-                  <Input
-                    id="admin_dose_unit"
-                    name="admin_dose_unit"
-                    placeholder="vial, dose, ml, bottle"
-                    value={formData.dose_unit}
-                    onChange={(e) => setFormData({ ...formData, dose_unit: e.target.value })}
-                    className="bg-white dark:bg-slate-900"
-                  />
-                </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="admin_dose_unit" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Packaging / Unit
+                    </Label>
+                    <Input
+                      id="admin_dose_unit"
+                      name="admin_dose_unit"
+                      placeholder="vial, dose, ml, bottle"
+                      value={formData.dose_unit}
+                      onChange={(e) => setFormData({ ...formData, dose_unit: e.target.value })}
+                      className="bg-white dark:bg-slate-900"
+                    />
+                  </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="admin_cost" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Total Cost (₱)
-                  </Label>
-                  <Input
-                    id="admin_cost"
-                    name="admin_cost"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.cost}
-                    onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
-                    className="bg-white dark:bg-slate-900"
-                  />
-                </div>
-              </div>
-
-              {/* Dates */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="admin_date_given" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Date Given *
-                  </Label>
-                  <Input
-                    id="admin_date_given"
-                    name="admin_date_given"
-                    type="date"
-                    required
-                    value={formData.date_given}
-                    onChange={(e) => setFormData({ ...formData, date_given: e.target.value })}
-                    className="bg-white dark:bg-slate-900"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="admin_next_due" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Next Due Date (Booster / Repeat)
-                  </Label>
-                  <Input
-                    id="admin_next_due"
-                    name="admin_next_due"
-                    type="date"
-                    value={formData.next_due_date}
-                    onChange={(e) => setFormData({ ...formData, next_due_date: e.target.value })}
-                    className="bg-white dark:bg-slate-900"
-                  />
+                  <div className="space-y-1">
+                    <Label htmlFor="admin_cost" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Total Cost (₱)
+                    </Label>
+                    <Input
+                      id="admin_cost"
+                      name="admin_cost"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.cost}
+                      onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
+                      className="bg-white dark:bg-slate-900 font-semibold"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Notes */}
-              <div className="space-y-1">
-                <Label htmlFor="admin_notes" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Treatment Notes / Reason / Symptoms
-                </Label>
-                <Input
-                  id="admin_notes"
-                  name="admin_notes"
-                  autoComplete="off"
-                  placeholder="e.g. Navel treatment after birth, routine quarterly deworming, high fever"
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="bg-white dark:bg-slate-900"
-                />
+              {/* STEP 3: ADMINISTRATION TIMESTAMP (PETSA AT ORAS) */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/50 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="admin_date_given" className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-emerald-500" />
+                    Step 3: Administration Timestamp (Petsa at Oras kung Kailan Binigay) *
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, date_given: getCurrentDateTimeLocal() }))}
+                    className="text-xs text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Set to Now (Kasalukuyang Oras)
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Input
+                      id="admin_date_given"
+                      name="admin_date_given"
+                      type="datetime-local"
+                      required
+                      value={formData.date_given}
+                      onChange={(e) => setFormData({ ...formData, date_given: e.target.value })}
+                      className="bg-white dark:bg-slate-900 font-medium"
+                    />
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Recorded as: <strong>{formatTimestamp(formData.date_given).full}</strong>
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="admin_next_due_date" className="text-xs text-slate-600 dark:text-slate-400">
+                      Next Due Date (Follow-up / Booster)
+                    </Label>
+                    <Input
+                      id="admin_next_due_date"
+                      name="admin_next_due_date"
+                      type="date"
+                      value={formData.next_due_date}
+                      onChange={(e) => setFormData({ ...formData, next_due_date: e.target.value })}
+                      className="bg-white dark:bg-slate-900"
+                    />
+                  </div>
+                </div>
+
+                {/* Notes */}
+                <div className="space-y-1 pt-1">
+                  <Label htmlFor="admin_notes" className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Notes / Observations
+                  </Label>
+                  <textarea
+                    id="admin_notes"
+                    name="admin_notes"
+                    rows={2}
+                    placeholder="e.g. Injected intramuscularly for cough; normal body temperature; follow up in 3 days."
+                    value={formData.notes}
+                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                    className="w-full rounded-md border border-slate-300 bg-white p-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </div>
               </div>
 
-              {/* Actions */}
-              <div className="pt-3 flex justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-2">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddModal(false)}
-                  className="border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-300"
+                  disabled={submitting}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  disabled={submitting}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white min-w-[150px] font-bold"
+                  disabled={submitting || !formData.animal_id}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
                 >
                   {submitting ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Recording Treatment...
                     </>
                   ) : (
                     <>
-                      <Syringe className="mr-2 h-4 w-4" /> Administer & Deduct Stock
+                      <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Deduct Medicine Stock
                     </>
                   )}
                 </Button>
@@ -1123,29 +1247,27 @@ export default function Vaccinations() {
         </div>
       )}
 
-      {/* Camera QR Scanner Modal */}
+      {/* Camera Modal */}
       {isCameraOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl relative animate-in fade-in zoom-in duration-200">
-            <div className="flex justify-between items-center p-4 border-b dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-              <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                <ScanBarcode className="text-indigo-600" />
+          <div className="relative w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Camera className="h-5 w-5 text-indigo-500" />
                 Scan Animal Ear Tag (QR / Barcode)
               </h3>
               <button
                 onClick={() => setIsCameraOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-1 bg-white dark:bg-slate-800 rounded-md shadow-sm border dark:border-slate-700"
-                title="Close Camera"
-                aria-label="Close Camera"
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <X size={20} />
+                <X className="h-5 w-5" />
               </button>
             </div>
             <div className="p-4 bg-black">
-              <div id="reader-camera" className="w-full rounded-lg overflow-hidden bg-black text-white"></div>
+              <div id="reader-camera" className="w-full rounded-xl overflow-hidden bg-black text-white"></div>
             </div>
-            <div className="p-4 text-center text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 border-t dark:border-slate-700">
-              Point your camera at the animal's QR code or barcode to scan automatically.
+            <div className="p-3 bg-slate-50 dark:bg-slate-950 text-center text-xs text-slate-500 dark:text-slate-400">
+              Point your camera at the animal ear tag QR or barcode. It will automatically verify the animal record.
             </div>
           </div>
         </div>

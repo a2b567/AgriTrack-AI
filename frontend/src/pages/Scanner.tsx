@@ -187,6 +187,8 @@ export default function Scanner() {
       if (res.data && res.data.id) {
         if (actionType === "profile") {
           navigate(`/livestock/${res.data.id}`)
+        } else if (actionType === "medicine") {
+          navigate(`/vaccinations?animal_id=${res.data.id}`)
         } else {
           // Log Activity
           await api.post('/activities/', {
@@ -242,6 +244,7 @@ export default function Scanner() {
               title="Action on scan"
             >
               <option value="profile" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-50">View Animal Profile</option>
+              <option value="medicine" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-50">Give Medicine / Health Treatment</option>
               <option value="Feeding" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-50">Log: Feeding</option>
               <option value="Vaccination" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-50">Log: Vaccination</option>
               <option value="Health Checkup" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-50">Log: Health Checkup</option>
@@ -249,7 +252,7 @@ export default function Scanner() {
               <option value="Barn Exit" className="bg-white text-slate-900 dark:bg-slate-800 dark:text-slate-50">Log: Barn Exit</option>
             </select>
           </div>
-          {actionType !== 'profile' && (
+          {actionType !== 'profile' && actionType !== 'medicine' && (
             <div className="space-y-2">
               <Label htmlFor="location" className="text-slate-700 dark:text-slate-300">Location</Label>
               <select 
