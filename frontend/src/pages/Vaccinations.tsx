@@ -132,9 +132,16 @@ export default function Vaccinations() {
 
   // Selected Animal & Scanner in Form
   const [scannedAnimal, setScannedAnimal] = useState<AnimalOption | null>(null)
+  const [animalWeightInput, setAnimalWeightInput] = useState<string>("")
   const [tagSearchInput, setTagSearchInput] = useState("")
   const [isSearchingTag, setIsSearchingTag] = useState(false)
   const [scanMessage, setScanMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+
+  // Custom Quick Dosage Rule in Form (if medicine has no rule yet or user wants custom)
+  const [customDoseAmount, setCustomDoseAmount] = useState<string>("")
+  const [customDoseWeight, setCustomDoseWeight] = useState<string>("10")
+  const [customDoseUnit, setCustomDoseUnit] = useState<string>("ml")
+  const [showCustomRuleEditor, setShowCustomRuleEditor] = useState<boolean>(false)
 
   // Camera Scanner Modal & Torch
   const [isCameraOpen, setIsCameraOpen] = useState(false)
@@ -349,10 +356,11 @@ export default function Vaccinations() {
 
       // Check if medicine has weight-based dosage rule (e.g. kada 10kg, 0.5ml)
       const rule = parseDosageRule(med.notes, med.dosage_amount, med.dosage_weight, med.dosage_unit)
+      const currentWeight = parseFloat(animalWeightInput) || scannedAnimal?.weight || 0
       if (rule) {
         doseUnitVal = rule.unit
-        if (scannedAnimal?.weight && scannedAnimal.weight > 0) {
-          const rec = calculateDoseFromWeight(scannedAnimal.weight, rule)
+        if (currentWeight > 0) {
+          const rec = calculateDoseFromWeight(currentWeight, rule)
           doseVal = rec.formattedDose
         } else {
           doseVal = rule.amount.toString()
@@ -373,20 +381,45 @@ export default function Vaccinations() {
     }
   }
 
-  // Auto-calculate dose if medicine is already selected when animal changes
+  // Sync animal weight input when scanned animal changes
   useEffect(() => {
-    if (selectedMed && scannedAnimal?.weight && scannedAnimal.weight > 0) {
-      const rule = parseDosageRule(selectedMed.notes, selectedMed.dosage_amount, selectedMed.dosage_weight, selectedMed.dosage_unit)
-      if (rule) {
-        const rec = calculateDoseFromWeight(scannedAnimal.weight, rule)
-        setFormData((prev) => ({
-          ...prev,
-          dose: rec.formattedDose,
-          dose_unit: rec.unit,
-        }))
-      }
+    if (scannedAnimal) {
+      setAnimalWeightInput(scannedAnimal.weight ? scannedAnimal.weight.toString() : "")
+    } else {
+      setAnimalWeightInput("")
     }
   }, [scannedAnimal?.id, scannedAnimal?.weight])
+
+  // Active dosage rule from selected medicine or custom rule override
+  const activeDosageRule = useMemo(() => {
+    if (customDoseAmount && parseFloat(customDoseAmount) > 0 && customDoseWeight && parseFloat(customDoseWeight) > 0) {
+      return {
+        amount: parseFloat(customDoseAmount),
+        unit: customDoseUnit || "ml",
+        weight: parseFloat(customDoseWeight),
+      }
+    }
+    if (!selectedMed) return null
+    return parseDosageRule(
+      selectedMed.notes,
+      selectedMed.dosage_amount,
+      selectedMed.dosage_weight,
+      selectedMed.dosage_unit
+    )
+  }, [selectedMed, customDoseAmount, customDoseWeight, customDoseUnit])
+
+  // Automatically recalculate and populate dose whenever active rule, animal, or animalWeightInput changes
+  useEffect(() => {
+    const weightNum = parseFloat(animalWeightInput) || scannedAnimal?.weight || 0
+    if (activeDosageRule && weightNum > 0) {
+      const rec = calculateDoseFromWeight(weightNum, activeDosageRule)
+      setFormData((prev) => ({
+        ...prev,
+        dose: rec.formattedDose,
+        dose_unit: rec.unit,
+      }))
+    }
+  }, [activeDosageRule, animalWeightInput, scannedAnimal?.id])
 
   // Handle Dose Change
   const handleDoseChange = (doseVal: string) => {
@@ -462,6 +495,19 @@ export default function Vaccinations() {
 
       await api.post("/vaccinations/", payload)
 
+      // If animal weight was provided and changed, save it to the animal's record
+      if (
+        scannedAnimal &&
+        animalWeightInput &&
+        parseFloat(animalWeightInput) > 0 &&
+        parseFloat(animalWeightInput) !== scannedAnimal.weight
+      ) {
+        api.put(`/livestock/${scannedAnimal.id}`, {
+          ...scannedAnimal,
+          weight: parseFloat(animalWeightInput),
+        }).catch(console.error)
+      }
+
       setShowAddModal(false)
       await fetchData() // Refresh records and updated medicine stock!
 
@@ -473,6 +519,9 @@ export default function Vaccinations() {
 
       // Reset
       setScannedAnimal(null)
+      setAnimalWeightInput("")
+      setCustomDoseAmount("")
+      setShowCustomRuleEditor(false)
       setFormData({
         animal_id: "",
         medicine_id: "",
@@ -1070,11 +1119,25 @@ export default function Vaccinations() {
                           {calculateAge(scannedAnimal.birth_date)}
                         </span>
                       </div>
-                      <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
-                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Timbang:</span>
-                        <span className="font-bold text-slate-900 dark:text-slate-100 mt-0.5 block">
-                          {scannedAnimal.weight ? `${scannedAnimal.weight} kg` : "—"}
-                        </span>
+                      <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-indigo-200/50 dark:border-indigo-800/40">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-400 block text-[10px] uppercase font-semibold">Timbang (Weight):</span>
+                          {(!animalWeightInput || parseFloat(animalWeightInput) <= 0) && (
+                            <span className="text-[10px] text-amber-500 font-bold animate-pulse">Ilagay ang kg</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <Input
+                            type="number"
+                            step="0.1"
+                            min="0.1"
+                            placeholder="kg"
+                            value={animalWeightInput}
+                            onChange={(e) => setAnimalWeightInput(e.target.value)}
+                            className="h-7 w-20 px-2 py-0 text-xs font-black bg-white dark:bg-slate-900 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 focus:ring-1 focus:ring-indigo-500"
+                          />
+                          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">kg</span>
+                        </div>
                       </div>
                       <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
                         <span className="text-slate-400 block text-[10px] uppercase font-semibold">Kalusugan:</span>
@@ -1220,55 +1283,93 @@ export default function Vaccinations() {
 
                 {/* Weight-Based Dosage Recommendation Banner */}
                 {(() => {
-                  if (!selectedMed) return null
-                  const rule = parseDosageRule(
-                    selectedMed.notes,
-                    selectedMed.dosage_amount,
-                    selectedMed.dosage_weight,
-                    selectedMed.dosage_unit
-                  )
-                  if (!rule) return null
-
-                  const animalWeight = scannedAnimal?.weight || 0
-                  const hasWeight = animalWeight > 0
-                  const rec = hasWeight ? calculateDoseFromWeight(animalWeight, rule) : null
-
-                  return (
-                    <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/80 dark:bg-indigo-950/40 p-3 space-y-1.5 text-xs animate-in fade-in duration-150">
-                      <div className="flex items-center justify-between flex-wrap gap-2">
-                        <span className="font-bold text-indigo-950 dark:text-indigo-300 flex items-center gap-1.5">
-                          <Scale className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                          Patakaran sa Dosis: {rule.amount} {rule.unit} kada {rule.weight} kg
-                        </span>
-                        {rec && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                dose: rec.formattedDose,
-                                dose_unit: rec.unit,
-                              }))
-                            }}
-                            className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
-                          >
-                            <Sparkles className="h-3.5 w-3.5" /> Gamitin ang Rekomendasyon ({rec.formattedDose} {rec.unit})
-                          </button>
+                  if (!activeDosageRule) {
+                    return (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomRuleEditor(!showCustomRuleEditor)}
+                          className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold hover:underline flex items-center gap-1.5"
+                        >
+                          <Scale className="h-3.5 w-3.5" />
+                          {showCustomRuleEditor ? "Itago ang Quick Dosage Calculator" : "+ Mag-set ng Dosis kada Kilo para sa gamot na ito (hal. 0.5 ml kada 10 kg)"}
+                        </button>
+                        {showCustomRuleEditor && (
+                          <div className="mt-2 p-3 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/20 space-y-2">
+                            <span className="text-xs font-bold text-indigo-900 dark:text-indigo-300 block">
+                              Patakaran sa Dosis (Dosage Rule):
+                            </span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs text-slate-600 dark:text-slate-300">Magbigay ng</span>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                placeholder="0.5"
+                                value={customDoseAmount}
+                                onChange={(e) => setCustomDoseAmount(e.target.value)}
+                                className="h-8 w-20 px-2 py-0 text-xs font-bold bg-white dark:bg-slate-900"
+                              />
+                              <select
+                                value={customDoseUnit}
+                                onChange={(e) => setCustomDoseUnit(e.target.value)}
+                                className="h-8 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs px-2"
+                              >
+                                <option value="ml">ml</option>
+                                <option value="dose">dose</option>
+                                <option value="tablet">tablet</option>
+                              </select>
+                              <span className="text-xs text-slate-600 dark:text-slate-300">kada</span>
+                              <Input
+                                type="number"
+                                step="1"
+                                placeholder="10"
+                                value={customDoseWeight}
+                                onChange={(e) => setCustomDoseWeight(e.target.value)}
+                                className="h-8 w-20 px-2 py-0 text-xs font-bold bg-white dark:bg-slate-900"
+                              />
+                              <span className="text-xs text-slate-600 dark:text-slate-300">kg ng hayop</span>
+                            </div>
+                          </div>
                         )}
                       </div>
+                    )
+                  }
 
-                      {hasWeight && scannedAnimal ? (
-                        <p className="text-slate-700 dark:text-slate-300 text-[11px]">
-                          💡 Para kay <strong>Tag {scannedAnimal.animal_code}</strong> ({animalWeight} kg), ang tamang kalkuladong dosis ay{" "}
-                          <strong className="text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                            {rec?.formattedDose} {rec?.unit}
-                          </strong>{" "}
-                          <span className="text-slate-500 dark:text-slate-400">({animalWeight} kg ÷ {rule.weight} kg × {rule.amount} {rule.unit})</span>.
-                        </p>
+                  const rule = activeDosageRule
+                  const effectiveWeight = parseFloat(animalWeightInput) || scannedAnimal?.weight || 0
+                  const hasWeight = effectiveWeight > 0
+                  const rec = hasWeight ? calculateDoseFromWeight(effectiveWeight, rule) : null
+
+                  return (
+                    <div className="rounded-2xl border-2 border-indigo-400/50 bg-gradient-to-r from-indigo-500/10 via-emerald-500/10 to-teal-500/10 p-4 space-y-2 text-xs shadow-sm animate-in fade-in duration-150">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <span className="font-extrabold text-indigo-950 dark:text-indigo-200 text-xs sm:text-sm flex items-center gap-1.5">
+                          <Scale className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                          Kalkulasyon ng Dosis ayon sa Timbang
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200 border border-indigo-300/40">
+                          {rule.amount} {rule.unit} kada {rule.weight} kg
+                        </span>
+                      </div>
+
+                      {hasWeight ? (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <span className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
+                              {rec?.formattedDose} {rec?.unit}
+                            </span>
+                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              ang dapat iturok para sa <strong>{effectiveWeight} kg</strong> na {scannedAnimal?.species || "hayop"}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                            💡 Formula: ({effectiveWeight} kg ÷ {rule.weight} kg) × {rule.amount} {rule.unit} = <strong className="text-emerald-600 dark:text-emerald-400">{rec?.formattedDose} {rec?.unit}</strong>. Awtomatiko itong nailagay sa <strong>Dose Amount</strong> sa ibaba.
+                          </p>
+                        </div>
                       ) : (
-                        <p className="text-slate-500 dark:text-slate-400 text-[11px]">
-                          ℹ Walang nakatalang timbang ang hayop na ito. Maaari kang maglagay ng manu-manong dosis batay sa patakaran na <strong>{rule.amount} {rule.unit} kada {rule.weight} kg</strong>.
-                        </p>
+                        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs">
+                          ⚠ <strong>Kailangan ng Timbang:</strong> Pakilagay ang timbang (kg) ng hayop sa Step 1 sa itaas upang awtomatikong lumabas ang eksaktong dosis para sa kanya.
+                        </div>
                       )}
                     </div>
                   )
