@@ -8,8 +8,7 @@ import { Label } from "@/components/ui/label"
 import { ScanBarcode, Radio, Loader2, X, Activity, Zap, AlertCircle, CheckCircle2, Plus } from "lucide-react"
 import { Html5Qrcode } from "html5-qrcode"
 import {
-  FAST_SCAN_CONFIG,
-  FAST_CAMERA_CONSTRAINTS,
+  startBestCamera,
   playScanSuccessSound,
   triggerHapticFeedback,
   safeStopScanner,
@@ -222,33 +221,17 @@ export default function Scanner() {
 
     const startCamera = async () => {
       try {
-        await html5QrCode.start(
-          FAST_CAMERA_CONSTRAINTS,
-          FAST_SCAN_CONFIG,
-          onScanSuccess,
-          () => {}
-        )
+        await startBestCamera(html5QrCode, onScanSuccess)
       } catch (err) {
-        console.warn("Primary camera constraints failed, attempting fallback:", err)
-        if (isCancelled) return
-        try {
-          await html5QrCode.start(
-            {},
-            FAST_SCAN_CONFIG,
-            onScanSuccess,
-            () => {}
-          )
-        } catch (err2) {
-          console.error("Camera start completely failed:", err2)
-          if (!isCancelled) {
-            setScanFeedback({
-              type: "error",
-              message: "Hindi mabuksan ang camera. Pakitiyak na pinayagan ang camera access sa iyong browser.",
-            })
-            setIsCameraOpen(false)
-          }
-          return
+        console.error("Camera start completely failed:", err)
+        if (!isCancelled) {
+          setScanFeedback({
+            type: "error",
+            message: "Hindi mabuksan ang camera. Pakitiyak na pinayagan ang camera access sa iyong browser (pindutin ang lock icon sa browser URL bar).",
+          })
+          setIsCameraOpen(false)
         }
+        return
       }
 
       if (isCancelled) {

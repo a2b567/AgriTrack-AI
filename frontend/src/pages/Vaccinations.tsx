@@ -29,8 +29,7 @@ import { Label } from "@/components/ui/label"
 import { Html5Qrcode } from "html5-qrcode"
 import { calculateAge, getStatusBadgeClass } from "@/lib/livestockUtils"
 import {
-  FAST_SCAN_CONFIG,
-  FAST_CAMERA_CONSTRAINTS,
+  startBestCamera,
   playScanSuccessSound,
   triggerHapticFeedback,
   safeStopScanner,
@@ -232,34 +231,17 @@ export default function Vaccinations() {
 
     const startCamera = async () => {
       try {
-        await html5QrCode.start(
-          FAST_CAMERA_CONSTRAINTS,
-          FAST_SCAN_CONFIG,
-          onScanSuccess,
-          () => {}
-        )
+        await startBestCamera(html5QrCode, onScanSuccess)
       } catch (err) {
-        console.warn("Primary camera constraints failed, attempting fallback:", err)
-        if (isCancelled) return
-        try {
-          // Graceful fallback to any available camera (e.g. desktop/laptop webcam)
-          await html5QrCode.start(
-            {},
-            FAST_SCAN_CONFIG,
-            onScanSuccess,
-            () => {}
-          )
-        } catch (err2) {
-          console.error("Camera start completely failed:", err2)
-          if (!isCancelled) {
-            setScanMessage({
-              type: "error",
-              text: "Hindi mabuksan ang camera. Pakitiyak na pinayagan ang camera access sa iyong browser.",
-            })
-            setIsCameraOpen(false)
-          }
-          return
+        console.error("Camera start completely failed:", err)
+        if (!isCancelled) {
+          setScanMessage({
+            type: "error",
+            text: "Hindi mabuksan ang camera. Pakitiyak na pinayagan ang camera access sa iyong browser (pindutin ang lock icon sa browser URL bar).",
+          })
+          setIsCameraOpen(false)
         }
+        return
       }
 
       if (isCancelled) {

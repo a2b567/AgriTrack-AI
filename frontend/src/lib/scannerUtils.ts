@@ -1,3 +1,5 @@
+import { Html5Qrcode } from "html5-qrcode"
+
 // Audio chime feedback using Web Audio API
 export function playScanSuccessSound() {
   try {
@@ -49,15 +51,58 @@ export const FAST_SCAN_CONFIG = {
   disableFlip: false,
 }
 
-// Advanced camera stream constraints: prefers rear camera on mobile, supports webcam on PC
-export const FAST_CAMERA_CONSTRAINTS = {
-  facingMode: { ideal: "environment" },
-  focusMode: "continuous",
-  width: { min: 640, ideal: 1280, max: 1920 },
-  height: { min: 480, ideal: 720, max: 1080 },
+// Smart multi-tier camera starter that works seamlessly across mobile back cameras and desktop webcams
+export async function startBestCamera(
+  html5QrCode: Html5Qrcode,
+  onSuccess: (decodedText: string) => void,
+  onError?: (errorMessage: string) => void
+): Promise<void> {
+  const errHandler = onError || (() => {})
+
+  // Tier 1: Check available cameras through getCameras()
+  try {
+    const cameras = await Html5Qrcode.getCameras()
+    if (cameras && cameras.length > 0) {
+      // Prefer rear/environment camera on phones, or default webcam on laptops/PCs
+      const backCam = cameras.find((c) =>
+        /back|rear|environment|likod|secondary/i.test(c.label)
+      )
+      const targetCam = backCam || cameras[0]
+      await html5QrCode.start(
+        targetCam.id,
+        FAST_SCAN_CONFIG,
+        onSuccess,
+        errHandler
+      )
+      return
+    }
+  } catch (err) {
+    console.warn("Html5Qrcode.getCameras() unavailable or restricted, proceeding to constraints:", err)
+  }
+
+  // Tier 2: Try facingMode: "environment" (standard for mobile devices)
+  try {
+    await html5QrCode.start(
+      { facingMode: "environment" },
+      FAST_SCAN_CONFIG,
+      onSuccess,
+      errHandler
+    )
+    return
+  } catch (envErr) {
+    console.warn("facingMode: environment failed, falling back to user/webcam:", envErr)
+  }
+
+  // Tier 3: Try facingMode: "user" (standard for laptop/desktop webcams)
+  await html5QrCode.start(
+    { facingMode: "user" },
+    FAST_SCAN_CONFIG,
+    onSuccess,
+    errHandler
+  )
 }
 
-// Safely stops and clears an Html5Qrcode instance without throwing synchronous or async exceptions
+// Safely stops and clears an Html5Qrcode instance without throwing exceptions
 export async function safeStopScanner(scanner: any): Promise<void> {
   if (!scanner) return
   try {
