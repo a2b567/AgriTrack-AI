@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"strings"
+
 	"backend/internal/domain"
 	"gorm.io/gorm"
 )
@@ -43,7 +45,8 @@ func (r *livestockRepository) FindByID(id uint) (*domain.Livestock, error) {
 
 func (r *livestockRepository) FindByRFID(rfid string) (*domain.Livestock, error) {
 	var livestock domain.Livestock
-	err := r.db.Where("rf_id_number = ? OR animal_code = ? OR barcode_number = ?", rfid, rfid, rfid).First(&livestock).Error
+	clean := strings.TrimSpace(rfid)
+	err := r.db.Where("LOWER(TRIM(rf_id_number)) = LOWER(?) OR LOWER(TRIM(animal_code)) = LOWER(?) OR LOWER(TRIM(barcode_number)) = LOWER(?)", clean, clean, clean).First(&livestock).Error
 	if err != nil {
 		return nil, err
 	}

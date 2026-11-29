@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from "react"
 import api from "@/services/api"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, Link } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { ScanBarcode, Radio, Loader2, X, Activity, Zap } from "lucide-react"
+import { ScanBarcode, Radio, Loader2, X, Activity, Zap, AlertCircle, CheckCircle2, Plus } from "lucide-react"
 import { Html5Qrcode } from "html5-qrcode"
 import {
   FAST_SCAN_CONFIG,
@@ -173,6 +173,11 @@ export default function Scanner() {
   const [isCameraOpen, setIsCameraOpen] = useState(false)
   const [isTorchOn, setIsTorchOn] = useState(false)
   const [torchSupported, setTorchSupported] = useState(false)
+  const [scanFeedback, setScanFeedback] = useState<{
+    type: "success" | "error"
+    message: string
+    rfid?: string
+  } | null>(null)
   const scannerRef = useRef<Html5Qrcode | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -288,13 +293,20 @@ export default function Scanner() {
   }
 
   const processScan = async (rfid: string) => {
-    if (!rfid.trim()) return
+    const cleanTag = rfid.trim()
+    if (!cleanTag) return
 
     setIsScanning(true)
+    setScanFeedback(null)
 
     try {
-      const res = await api.get(`/livestock/rfid/${rfid}`)
+      const res = await api.get(`/livestock/rfid/${encodeURIComponent(cleanTag)}`)
       if (res.data && res.data.id) {
+        setScanFeedback({
+          type: "success",
+          message: `Nahanap ang hayop: Code ${res.data.animal_code} (${res.data.species})`,
+          rfid: cleanTag,
+        })
         if (actionType === "profile") {
           navigate(`/livestock/${res.data.id}`)
         } else if (actionType === "medicine") {
@@ -303,15 +315,23 @@ export default function Scanner() {
           // Log Activity
           await api.post('/activities/', {
             animal_id: res.data.id,
-            rfid_number: rfid,
+            rfid_number: cleanTag,
             activity_type: actionType,
             location: location
           })
-          alert(`Activity '${actionType}' logged for ${res.data.animal_code}`)
+          setScanFeedback({
+            type: "success",
+            message: `Matagumpay na naitala ang activity '${actionType}' para kay ${res.data.animal_code} sa ${location}.`,
+            rfid: cleanTag,
+          })
         }
       }
     } catch {
-      alert(`RFID ${rfid} not found or error occurred.`)
+      setScanFeedback({
+        type: "error",
+        message: `Hindi nahanap ang Tag / RFID "${cleanTag}" sa talaan ng livestock.`,
+        rfid: cleanTag,
+      })
     } finally {
       setIsScanning(false)
       setRfidInput("")
@@ -384,6 +404,41 @@ export default function Scanner() {
           )}
         </CardContent>
       </Card>
+
+      {/* Live Scan Result Banner */}
+      {scanFeedback && (
+        <div
+          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200 shadow-sm ${
+            scanFeedback.type === "success"
+              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200"
+              : "bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-200"
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            {scanFeedback.type === "success" ? (
+              <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5 sm:mt-0" />
+            ) : (
+              <AlertCircle className="h-5 w-5 text-rose-500 shrink-0 mt-0.5 sm:mt-0" />
+            )}
+            <div>
+              <p className="text-sm font-semibold">{scanFeedback.message}</p>
+              {scanFeedback.type === "error" && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Wala pang nakarehistrong hayop sa sistemang ito na may ganitong tag.
+                </p>
+              )}
+            </div>
+          </div>
+          {scanFeedback.type === "error" && scanFeedback.rfid && (
+            <Link
+              to={`/livestock?rfid=${encodeURIComponent(scanFeedback.rfid)}`}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shrink-0 shadow-md transition-colors"
+            >
+              <Plus className="h-4 w-4" /> Irehistro si Tag {scanFeedback.rfid} &rarr;
+            </Link>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <RFIDScannerCard

@@ -10,30 +10,14 @@ import api from "@/services/api"
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [isDarkMode, setIsDarkMode] = useState(false)
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    if (typeof window === "undefined") return false
+    return localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  })
   const [notifications, setNotifications] = useState<any[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
-
-  useEffect(() => {
-    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      setIsDarkMode(true)
-      document.documentElement.classList.add('dark')
-    } else {
-      setIsDarkMode(false)
-      document.documentElement.classList.remove('dark')
-    }
-    
-    fetchNotifications()
-    const interval = setInterval(fetchNotifications, 30000)
-    return () => clearInterval(interval)
-  }, [])
-
-  // Close sidebar when route changes (mobile nav)
-  useEffect(() => {
-    setSidebarOpen(false)
-  }, [location.pathname])
 
   const fetchNotifications = async () => {
     try {
@@ -43,6 +27,23 @@ export default function DashboardLayout() {
       console.error("Failed to fetch notifications")
     }
   }
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+    }
+    
+    fetchNotifications()
+    const interval = setInterval(fetchNotifications, 30000)
+    return () => clearInterval(interval)
+  }, [isDarkMode])
+
+  // Close sidebar when route changes (mobile nav)
+  useEffect(() => {
+    setSidebarOpen(false)
+  }, [location.pathname])
 
   const markAllAsRead = async () => {
     try {
@@ -163,17 +164,17 @@ export default function DashboardLayout() {
     <div className={`flex h-screen overflow-hidden transition-colors duration-300 ${isDarkMode ? "bg-slate-950 text-slate-50" : "bg-[radial-gradient(circle_at_top,_#f0fdf4,_#f8fafc_35%,_#edf6f0_100%)] text-slate-900"}`}>
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/60 z-30 lg:hidden backdrop-blur-sm"
+          className="fixed inset-0 bg-black/60 z-30 md:hidden backdrop-blur-sm"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <aside className={`
-        fixed lg:relative inset-y-0 left-0 z-40
-        ${isCollapsed ? "lg:w-20" : "lg:w-64"} w-64 flex flex-col border-r border-emerald-800/20 text-emerald-50
+        fixed md:relative inset-y-0 left-0 z-40
+        ${isCollapsed ? "md:w-20" : "md:w-64"} w-64 flex flex-col border-r border-emerald-800/20 text-emerald-50
         transform transition-all duration-300 ease-in-out shrink-0
         ${isDarkMode ? "bg-[linear-gradient(180deg,#062f2e_0%,#021a1d_100%)] shadow-[0_0_40px_rgba(16,185,129,0.18)]" : "bg-[linear-gradient(180deg,#0d4b46_0%,#0a3637_100%)] shadow-[0_0_35px_rgba(7,89,133,0.12)]"}
-        ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+        ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
       `}>
         <div className="p-4 sm:p-5 flex items-center justify-between gap-2 border-b border-emerald-100/10">
           <div className="flex items-center gap-3 min-w-0">
@@ -184,14 +185,14 @@ export default function DashboardLayout() {
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden text-emerald-200 hover:text-white p-1 rounded-lg hover:bg-white/10"
+            className="md:hidden text-emerald-200 hover:text-white p-1 rounded-lg hover:bg-white/10"
             aria-label="Close menu"
           >
             <X className="h-5 w-5" />
           </button>
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
-            className="hidden lg:flex text-emerald-200 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+            className="hidden md:flex text-emerald-200 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors"
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {isCollapsed ? <PanelLeft className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
@@ -273,7 +274,7 @@ export default function DashboardLayout() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className={`lg:hidden p-2 rounded-lg transition-colors ${isDarkMode ? "text-slate-300 hover:bg-slate-700" : "text-slate-500 hover:bg-slate-100"}`}
+              className={`md:hidden p-2 rounded-lg transition-colors ${isDarkMode ? "text-slate-300 hover:bg-slate-700" : "text-slate-500 hover:bg-slate-100"}`}
               aria-label="Open menu"
             >
               <Menu className="h-6 w-6" />

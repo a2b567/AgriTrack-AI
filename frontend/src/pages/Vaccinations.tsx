@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useSearchParams, Link } from "react-router-dom"
 import api from "@/services/api"
 import {
   Syringe,
@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   RotateCcw,
   Zap,
+  AlertCircle,
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -311,9 +312,8 @@ export default function Vaccinations() {
     } else {
       setScanMessage({
         type: "error",
-        text: `Tag / Code "${query}" was not found. Make sure the animal is registered first.`,
+        text: `Tag / Code "${query}" hindi nahanap sa records. Pakisuri kung rehistrado na ang hayop sa Livestock.`,
       })
-      alert(`Animal with Tag / Code "${query}" not found in livestock records. Please register the animal first.`)
     }
     setIsSearchingTag(false)
   }
@@ -467,17 +467,17 @@ export default function Vaccinations() {
     return vaccinations.filter((v) => {
       const matchCat =
         categoryFilter === "ALL" ||
-        v.vaccine_type?.toLowerCase() === categoryFilter.toLowerCase()
+        (v.vaccine_type && v.vaccine_type.toLowerCase() === categoryFilter.toLowerCase())
 
       const q = searchQuery.toLowerCase().trim()
       const matchSearch =
         !q ||
-        v.animal?.animal_code?.toLowerCase().includes(q) ||
-        v.animal?.rfid_number?.toLowerCase().includes(q) ||
-        v.vaccine_name?.toLowerCase().includes(q) ||
-        v.notes?.toLowerCase().includes(q)
+        Boolean(v.animal?.animal_code && v.animal.animal_code.toLowerCase().includes(q)) ||
+        Boolean(v.animal?.rfid_number && v.animal.rfid_number.toLowerCase().includes(q)) ||
+        Boolean(v.vaccine_name && v.vaccine_name.toLowerCase().includes(q)) ||
+        Boolean(v.notes && v.notes.toLowerCase().includes(q))
 
-      return matchCat && matchSearch
+      return Boolean(matchCat && matchSearch)
     })
   }, [vaccinations, categoryFilter, searchQuery])
 
@@ -568,42 +568,44 @@ export default function Vaccinations() {
 
       {/* Quick Scan & Treat Hero Card */}
       <Card className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-emerald-50/50 shadow-sm dark:border-indigo-900/50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 overflow-hidden">
-        <CardContent className="p-4 sm:p-6">
-          <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 sm:gap-6">
-            <div className="space-y-1.5 flex-1 min-w-0">
+        <CardContent className="p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
                 <Radio className="h-3.5 w-3.5 text-indigo-500 animate-pulse" />
                 Quick Scan & Administer
               </div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
                 Scan Animal Tag to Give Medicine
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-xl leading-relaxed">
-                Ready for physical RFID wand, Bluetooth barcode scanner, or phone camera. Scans identify the animal instantly and open the medication log.
-              </p>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md hidden md:block">
+              Compatible sa physical RFID wand, barcode scanner, o phone camera. Agad bubukas ang pagtatala ng gamot.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-indigo-100 dark:border-indigo-950/60">
+            {/* Quick Type / Wand Input */}
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                id="quickTagSearch"
+                name="quickTagSearch"
+                autoComplete="off"
+                placeholder="I-scan o i-type ang Animal Code / RFID (e.g. 001)..."
+                value={tagSearchInput}
+                onChange={(e) => setTagSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && tagSearchInput.trim()) {
+                    e.preventDefault()
+                    handleTagLookup(tagSearchInput, true)
+                  }
+                }}
+                className="pl-9 h-11 border-indigo-200 bg-white text-sm dark:border-indigo-800/60 dark:bg-slate-800 dark:text-white w-full"
+              />
             </div>
 
-            <div className="w-full xl:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">
-              {/* Quick Type / Wand Input */}
-              <div className="relative w-full sm:w-72 md:w-80">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <Input
-                  id="quickTagSearch"
-                  name="quickTagSearch"
-                  autoComplete="off"
-                  placeholder="Scan or type Animal Code / RFID..."
-                  value={tagSearchInput}
-                  onChange={(e) => setTagSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && tagSearchInput.trim()) {
-                      e.preventDefault()
-                      handleTagLookup(tagSearchInput, true)
-                    }
-                  }}
-                  className="pl-9 h-11 border-indigo-200 bg-white text-sm dark:border-indigo-800/60 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-
+            <div className="flex items-center gap-2.5 shrink-0">
               <Button
                 onClick={() => {
                   if (tagSearchInput.trim()) {
@@ -612,20 +614,44 @@ export default function Vaccinations() {
                     setIsCameraOpen(true)
                   }
                 }}
-                className="w-full sm:w-auto h-11 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-5 whitespace-nowrap shrink-0 shadow-md shadow-indigo-950/20"
+                className="w-full sm:w-auto h-11 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-5 whitespace-nowrap shadow-md shadow-indigo-950/20"
               >
                 {tagSearchInput.trim() ? (
                   <>
-                    <ShieldCheck className="mr-2 h-4 w-4 shrink-0" /> Identify & Give Medicine
+                    <ShieldCheck className="mr-2 h-4 w-4 shrink-0" /> Kilalanin & Gamutin
                   </>
                 ) : (
                   <>
-                    <Camera className="mr-2 h-4 w-4 shrink-0" /> Open Camera Scan
+                    <Camera className="mr-2 h-4 w-4 shrink-0" /> Buksan ang Camera Scan
                   </>
                 )}
               </Button>
             </div>
           </div>
+
+          {/* Quick scan feedback banner */}
+          {scanMessage && (
+            <div
+              className={`flex items-center justify-between p-3 rounded-xl border text-xs sm:text-sm animate-in fade-in duration-200 ${
+                scanMessage.type === "success"
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                  : "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{scanMessage.text}</span>
+              </div>
+              {scanMessage.type === "error" && (
+                <Link
+                  to="/livestock"
+                  className="font-semibold underline ml-3 text-rose-700 dark:text-rose-300 hover:opacity-80 shrink-0"
+                >
+                  Pumunta sa Livestock &rarr;
+                </Link>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 

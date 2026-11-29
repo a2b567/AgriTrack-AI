@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import api from "@/services/api"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -49,10 +49,24 @@ export default function LivestockPage() {
     health_status: "Healthy",
     image_url: "",
   })
+  const [searchParams] = useSearchParams()
 
   useEffect(() => {
     fetchAnimals()
   }, [])
+
+  useEffect(() => {
+    const rfidParam = searchParams.get("rfid")
+    if (rfidParam) {
+      const clean = rfidParam.trim()
+      setFormData(prev => ({
+        ...prev,
+        animal_code: clean,
+        rfid_number: clean,
+      }))
+      setShowAddModal(true)
+    }
+  }, [searchParams])
 
   const fetchAnimals = async () => {
     try {
