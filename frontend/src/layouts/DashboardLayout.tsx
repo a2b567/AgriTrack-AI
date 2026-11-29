@@ -280,7 +280,9 @@ export default function DashboardLayout() {
               <Menu className="h-6 w-6" />
             </button>
             <h1 className={`text-lg md:text-2xl font-semibold truncate ${isDarkMode ? "text-white" : "text-slate-800"}`}>
-              {menuItems.find(item => item.path === location.pathname)?.label || "Platform"}
+              {menuItems.find(item => item.path === location.pathname)?.label || 
+               secondaryMenuItems.find(item => item.path === location.pathname)?.label || 
+               (location.pathname.startsWith("/livestock/") ? "Animal Profile" : "Platform")}
             </h1>
           </div>
 

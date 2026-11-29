@@ -1,445 +1,803 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { User, Bell, Shield, MapPin, Building, Save, Eye, EyeOff } from "lucide-react"
+import {
+  User,
+  Bell,
+  MapPin,
+  Building2,
+  Save,
+  Eye,
+  EyeOff,
+  Sparkles,
+  Sliders,
+  CheckCircle2,
+  AlertTriangle,
+  Cpu,
+  Mail,
+  Phone,
+  Coins,
+  KeyRound,
+  ShieldCheck,
+  Smartphone,
+  Layers,
+  Database,
+  Pill,
+  Heart,
+  Syringe,
+} from "lucide-react"
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState("profile")
-  const [showProfilePassword, setShowProfilePassword] = useState(false)
+  const [activeTab, setActiveTab] = useState<"profile" | "notifications" | "security" | "system">("profile")
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [formData, setFormData] = useState({
+  const [isSaving, setIsSaving] = useState(false)
+  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+
+  // Farm Profile State
+  const [farmData, setFarmData] = useState({
     farmName: "AgriTrack Farm Ltd.",
-    location: "123 Country Road, Farmland",
-    email: "admin@agritrack.com",
-    phone: "+1 234 567 8900",
-    userName: "",
-    password: "",
+    farmType: "Mixed Livestock & Dairy",
+    location: "Brgy. San Jose, Batangas, Philippines",
+    managerName: "Farmer Rey",
+    email: "farmer@agritrack.ai",
+    phone: "+63 917 123 4567",
+    currency: "PHP (₱)",
+    timezone: "Asia/Manila (GMT+8)",
+    totalArea: "12.5 Hectares",
   })
 
+  // Notifications State
   const [notifications, setNotifications] = useState({
+    medicineStockAlerts: true,
+    medicineExpiryAlerts: true,
+    breedingCalvingAlerts: true,
+    vaccinationDueAlerts: true,
     emailAlerts: true,
     smsAlerts: false,
-    healthWarnings: true,
-    inventoryLow: true
+    soundChime: true,
   })
 
+  // Security Form State
   const [securityForm, setSecurityForm] = useState({
-    email: "",
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   })
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.id]: e.target.value })
+  // System & AI State
+  const [systemPrefs, setSystemPrefs] = useState({
+    aiAssistantModel: "Groq Llama / GPT-OSS-120B",
+    scannerFps: "25 FPS High-Speed Motion",
+    autoDeductMedicine: true,
+    offlineCache: true,
+  })
+
+  // Load saved farm settings from localStorage if available
+  useEffect(() => {
+    try {
+      const savedUserStr = localStorage.getItem("user")
+      if (savedUserStr) {
+        const userObj = JSON.parse(savedUserStr)
+        const fullName = `${userObj.first_name || ""} ${userObj.last_name || ""}`.trim()
+        if (fullName) {
+          setFarmData((prev) => ({ ...prev, managerName: fullName, email: userObj.email || prev.email }))
+        }
+      }
+
+      const savedSettings = localStorage.getItem("agritrack_farm_settings")
+      if (savedSettings) {
+        const parsed = JSON.parse(savedSettings)
+        if (parsed.farmData) setFarmData(parsed.farmData)
+        if (parsed.notifications) setNotifications(parsed.notifications)
+        if (parsed.systemPrefs) setSystemPrefs(parsed.systemPrefs)
+      }
+    } catch (e) {
+      console.warn("Failed to load local settings:", e)
+    }
+  }, [])
+
+  const triggerToast = (text: string, type: "success" | "error" = "success") => {
+    setToastMessage({ text, type })
+    setTimeout(() => {
+      setToastMessage(null)
+    }, 4000)
   }
 
-  const handleSecurityInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const key = (e.target.name || e.target.id) as keyof typeof securityForm
-    setSecurityForm(prev => ({ ...prev, [key]: e.target.value }))
+  const handleFarmDataChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setFarmData({ ...farmData, [e.target.name || e.target.id]: e.target.value })
   }
 
-  const toggleNotification = (key: keyof typeof notifications) => {
-    setNotifications(prev => ({ ...prev, [key]: !prev[key] }))
-  }
-
-  const handleSave = (e: React.FormEvent) => {
+  const handleSaveFarmProfile = (e: React.FormEvent) => {
     e.preventDefault()
-
-    if (!formData.userName.trim()) {
-      alert("Please enter your name before saving.")
-      return
-    }
-
-    if (!formData.password.trim()) {
-      alert("Please enter your password before saving.")
-      return
-    }
-
-    alert("Settings saved successfully!")
+    setIsSaving(true)
+    setTimeout(() => {
+      try {
+        localStorage.setItem(
+          "agritrack_farm_settings",
+          JSON.stringify({ farmData, notifications, systemPrefs })
+        )
+      } catch (err) {
+        console.warn("Storage write failed:", err)
+      }
+      setIsSaving(false)
+      triggerToast("Matagumpay na na-save ang Farm Profile at mga impormasyon ng sakahan!")
+    }, 400)
   }
 
-  const handleEmailUpdate = (e: React.FormEvent) => {
+  const handleSaveNotifications = (e: React.FormEvent) => {
     e.preventDefault()
-
-    if (!securityForm.currentPassword.trim()) {
-      alert("Please enter your current password before changing the email.")
-      return
-    }
-
-    if (!securityForm.email.trim()) {
-      alert("Please enter a new email address.")
-      return
-    }
-
-    alert("Email updated successfully!")
+    setIsSaving(true)
+    setTimeout(() => {
+      try {
+        localStorage.setItem(
+          "agritrack_farm_settings",
+          JSON.stringify({ farmData, notifications, systemPrefs })
+        )
+      } catch (err) {
+        console.warn("Storage write failed:", err)
+      }
+      setIsSaving(false)
+      triggerToast("Na-update na ang iyong Notification & Alert preferences!")
+    }, 300)
   }
 
   const handlePasswordUpdate = (e: React.FormEvent) => {
     e.preventDefault()
 
     if (!securityForm.currentPassword.trim()) {
-      alert("Please enter your current password before changing the password.")
+      triggerToast("Paki-type ang inyong kasalukuyang password bago magbago.", "error")
       return
     }
 
     if (!securityForm.newPassword.trim()) {
-      alert("Please enter a new password.")
+      triggerToast("Paki-type ang inyong bagong password.", "error")
+      return
+    }
+
+    if (securityForm.newPassword.length < 6) {
+      triggerToast("Dapat ay hindi bababa sa 6 characters ang bagong password.", "error")
       return
     }
 
     if (securityForm.newPassword !== securityForm.confirmPassword) {
-      alert("New password and confirm password do not match.")
+      triggerToast("Hindi magkatugma ang Bagong Password at Confirm Password.", "error")
       return
     }
 
-    alert("Password updated successfully!")
+    setSecurityForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
+    triggerToast("Matagumpay na nabago ang iyong account password!")
   }
 
+  const toggleNotif = (key: keyof typeof notifications) => {
+    setNotifications((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  const navItems = [
+    {
+      id: "profile" as const,
+      label: "Farm Profile",
+      sublabel: "Pangalan, lokasyon at contact",
+      icon: Building2,
+      accent: "text-emerald-500",
+    },
+    {
+      id: "notifications" as const,
+      label: "Automated Alerts",
+      sublabel: "Gamot, breeding, calving at bakuna",
+      icon: Bell,
+      accent: "text-amber-500",
+    },
+    {
+      id: "security" as const,
+      label: "Security & Login",
+      sublabel: "Password at account privacy",
+      icon: ShieldCheck,
+      accent: "text-blue-500",
+    },
+    {
+      id: "system" as const,
+      label: "System & AI Engine",
+      sublabel: "AI assistant, kamera at sensors",
+      icon: Cpu,
+      accent: "text-purple-500",
+    },
+  ]
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in zoom-in-95 duration-300">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Settings</h2>
-        <p className="text-slate-500 dark:text-slate-400">Manage your farm profile, account preferences, and system configurations.</p>
+    <div className="max-w-6xl mx-auto space-y-6 pb-14 min-w-0 animate-in fade-in duration-200">
+      {/* Top Banner Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <span className="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <Sliders className="h-6 w-6" />
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              System Settings & Farm Configuration
+            </h1>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Pamahalaan ang profile ng sakahan, mga real-time notification alerts, AI models, at seguridad ng account.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            Cloud System: Online (Active)
+          </div>
+        </div>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-8">
-        {/* Sidebar Navigation */}
-        <aside className="w-full md:w-64 space-y-2">
-          <button
-            onClick={() => setActiveTab("profile")}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-              activeTab === "profile" 
-                ? "bg-emerald-100 text-emerald-800 font-semibold dark:bg-emerald-900/50 dark:text-emerald-400" 
-                : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            }`}
-          >
-            <User size={18} />
-            Farm Profile
-          </button>
-          <button
-            onClick={() => setActiveTab("notifications")}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-              activeTab === "notifications" 
-                ? "bg-emerald-100 text-emerald-800 font-semibold dark:bg-emerald-900/50 dark:text-emerald-400" 
-                : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            }`}
-          >
-            <Bell size={18} />
-            Notifications
-          </button>
-          <button
-            onClick={() => setActiveTab("security")}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-              activeTab === "security" 
-                ? "bg-emerald-100 text-emerald-800 font-semibold dark:bg-emerald-900/50 dark:text-emerald-400" 
-                : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-            }`}
-          >
-            <Shield size={18} />
-            Security
-          </button>
+      {/* Toast Notification Alert */}
+      {toastMessage && (
+        <div
+          className={`flex items-center gap-3 p-4 rounded-2xl border shadow-lg animate-in slide-in-from-top-2 duration-200 ${
+            toastMessage.type === "success"
+              ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-200"
+              : "bg-rose-500/15 border-rose-500/40 text-rose-800 dark:text-rose-200"
+          }`}
+        >
+          {toastMessage.type === "success" ? (
+            <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
+          ) : (
+            <AlertTriangle className="h-5 w-5 text-rose-500 shrink-0" />
+          )}
+          <p className="text-sm font-medium">{toastMessage.text}</p>
+        </div>
+      )}
+
+      {/* Main Settings Body */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Navigation Sidebar */}
+        <aside className="lg:col-span-4 xl:col-span-3 space-y-2">
+          <div className="p-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon
+              const isSelected = activeTab === item.id
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all duration-200 ${
+                    isSelected
+                      ? "bg-emerald-50 text-emerald-950 font-semibold shadow-sm border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800/60"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white"
+                  }`}
+                >
+                  <Icon className={`h-5 w-5 shrink-0 mt-0.5 ${isSelected ? "text-emerald-600 dark:text-emerald-400" : item.accent}`} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm truncate font-medium">{item.label}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{item.sublabel}</p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Quick System Status Card */}
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 text-white border border-slate-800 shadow-sm hidden lg:block space-y-3">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span>AGRITRACK ENGINE</span>
+              <span className="font-mono text-emerald-400">v2.4.0</span>
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between py-1 border-b border-slate-800/80">
+                <span className="text-slate-400">AI Intelligence:</span>
+                <span className="font-semibold text-purple-300">GPT-OSS 120B</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-800/80">
+                <span className="text-slate-400">Cloud Database:</span>
+                <span className="font-semibold text-emerald-300">Supabase PG</span>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="text-slate-400">Camera Engine:</span>
+                <span className="font-semibold text-blue-300">Auto Motion 25fps</span>
+              </div>
+            </div>
+          </div>
         </aside>
 
-        {/* Content Area */}
-        <div className="flex-1">
+        {/* Content Tabs Area */}
+        <div className="lg:col-span-8 xl:col-span-9">
+          {/* TAB 1: FARM PROFILE */}
           {activeTab === "profile" && (
-            <Card className="border-none shadow-md dark:bg-slate-800">
-              <CardHeader>
-                <CardTitle className="dark:text-white">Farm Profile</CardTitle>
-                <CardDescription>Update your general farm information and contact details.</CardDescription>
+            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider">
+                  <Building2 className="h-4 w-4" /> Sakahan at Operator
+                </div>
+                <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                  Pangkalahatang Profile ng Sakahan
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  I-update ang opisyal na pangalan, lokasyon, at impormasyon ng nagpapatakbo ng livestock farm.
+                </CardDescription>
               </CardHeader>
-              <CardContent>
-                <form onSubmit={handleSave} className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <Label htmlFor="farmName" className="flex items-center gap-2 dark:text-slate-300">
-                        <Building size={16} className="text-slate-400" />
-                        Farm Name
+
+              <CardContent className="p-6">
+                <form onSubmit={handleSaveFarmProfile} className="space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    {/* Farm Name */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="farmName" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <Building2 className="h-3.5 w-3.5 text-emerald-500" />
+                        Pangalan ng Sakahan (Farm Name)
                       </Label>
-                      <Input 
-                        id="farmName" 
-                        value={formData.farmName} 
-                        onChange={handleInputChange} 
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                      <Input
+                        id="farmName"
+                        name="farmName"
+                        value={farmData.farmName}
+                        onChange={handleFarmDataChange}
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        required
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="location" className="flex items-center gap-2 dark:text-slate-300">
-                        <MapPin size={16} className="text-slate-400" />
-                        Location
+
+                    {/* Farm Type */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="farmType" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <Layers className="h-3.5 w-3.5 text-emerald-500" />
+                        Uri ng Sakahan (Livestock Operation)
                       </Label>
-                      <Input 
-                        id="location" 
-                        value={formData.location} 
-                        onChange={handleInputChange} 
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                      <select
+                        id="farmType"
+                        name="farmType"
+                        value={farmData.farmType}
+                        onChange={handleFarmDataChange}
+                        className="w-full h-10 px-3 rounded-md border border-slate-200 bg-slate-50/50 text-slate-900 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      >
+                        <option value="Mixed Livestock & Dairy">Mixed Livestock & Dairy (Baka, Kambing, Baboy)</option>
+                        <option value="Goat & Sheep Farm">Goat & Sheep Farm (Kambingan at Tupahan)</option>
+                        <option value="Cattle & Dairy Ranch">Cattle & Dairy Ranch (Bakahang Gatasan)</option>
+                        <option value="Swine & Hog Production">Swine & Hog Production (Babuyan)</option>
+                      </select>
+                    </div>
+
+                    {/* Farm Location */}
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="location" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-emerald-500" />
+                        Lokasyon / Address ng Sakahan
+                      </Label>
+                      <Input
+                        id="location"
+                        name="location"
+                        value={farmData.location}
+                        onChange={handleFarmDataChange}
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        required
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="email" className="dark:text-slate-300">Contact Email</Label>
-                      <Input 
-                        id="email" 
-                        type="email" 
-                        value={formData.email} 
-                        onChange={handleInputChange} 
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+
+                    {/* Manager Name */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="managerName" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <User className="h-3.5 w-3.5 text-blue-500" />
+                        Pangalan ng May-ari / Manager
+                      </Label>
+                      <Input
+                        id="managerName"
+                        name="managerName"
+                        value={farmData.managerName}
+                        onChange={handleFarmDataChange}
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        required
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone" className="dark:text-slate-300">Phone Number</Label>
-                      <Input 
-                        id="phone" 
-                        value={formData.phone} 
-                        onChange={handleInputChange} 
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+
+                    {/* Email */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="email" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <Mail className="h-3.5 w-3.5 text-blue-500" />
+                        Email Address
+                      </Label>
+                      <Input
+                        id="email"
+                        name="email"
+                        type="email"
+                        value={farmData.email}
+                        onChange={handleFarmDataChange}
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        required
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="userName" className="dark:text-slate-300">User Name</Label>
-                      <Input 
-                        id="userName" 
-                        value={formData.userName} 
-                        onChange={handleInputChange} 
-                        placeholder="Enter your name"
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+
+                    {/* Contact Phone */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="phone" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <Phone className="h-3.5 w-3.5 text-blue-500" />
+                        Contact Phone / Mobile
+                      </Label>
+                      <Input
+                        id="phone"
+                        name="phone"
+                        value={farmData.phone}
+                        onChange={handleFarmDataChange}
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="password" className="dark:text-slate-300">Password</Label>
-                      <div className="relative">
-                        <Input 
-                          id="password" 
-                          type={showProfilePassword ? "text" : "password"}
-                          value={formData.password} 
-                          onChange={handleInputChange} 
-                          placeholder="Enter your password"
-                          className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowProfilePassword(!showProfilePassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
-                          aria-label={showProfilePassword ? "Hide password" : "Show password"}
-                        >
-                          {showProfilePassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                      </div>
+
+                    {/* Currency */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="currency" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <Coins className="h-3.5 w-3.5 text-amber-500" />
+                        Pangunahing Pera (Currency)
+                      </Label>
+                      <Input
+                        id="currency"
+                        name="currency"
+                        value={farmData.currency}
+                        onChange={handleFarmDataChange}
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      />
                     </div>
                   </div>
-                  <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                    <Save size={16} className="mr-2" />
-                    Save Changes
+
+                  <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+                    <Button
+                      type="submit"
+                      disabled={isSaving}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 shadow-md shadow-emerald-950/20"
+                    >
+                      <Save className="h-4 w-4 mr-2" />
+                      {isSaving ? "Sine-save..." : "I-save ang Profile"}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* TAB 2: AUTOMATED ALERTS & NOTIFICATIONS */}
+          {activeTab === "notifications" && (
+            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-xs uppercase tracking-wider">
+                  <Bell className="h-4 w-4" /> Live Farm Alert Engine
+                </div>
+                <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                  Automated Real-Time Notifications
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  Awtomatikong magpapadala ang system ng live warning alerts kapag may kailangan ng atensyon sa sakahan.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="p-6">
+                <form onSubmit={handleSaveNotifications} className="space-y-5">
+                  <div className="space-y-3.5">
+                    {/* Item 1: Medicine Low Stock */}
+                    <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 hover:border-amber-300 dark:hover:border-amber-700 transition-colors">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
+                          <Pill className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm text-slate-900 dark:text-white">
+                            Gamot na Paubos / Out of Stock
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Awtomatikong mag-alerto kapag ang bilang ng vial o bote ay umabot sa minimum stock level.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleNotif("medicineStockAlerts")}
+                        className={`w-12 h-6 rounded-full transition-colors relative shrink-0 ${
+                          notifications.medicineStockAlerts ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${
+                            notifications.medicineStockAlerts ? "left-7" : "left-1"
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* Item 2: Expired / Expiring Medicines */}
+                    <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 hover:border-rose-300 dark:hover:border-rose-700 transition-colors">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5">
+                          <AlertTriangle className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm text-slate-900 dark:text-white">
+                            Expired o Malapit Nang Ma-expire na Gamot
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Awtomatikong magbibigay ng babala 30 araw bago ma-expire ang mga bakuna at antibiotiko.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleNotif("medicineExpiryAlerts")}
+                        className={`w-12 h-6 rounded-full transition-colors relative shrink-0 ${
+                          notifications.medicineExpiryAlerts ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${
+                            notifications.medicineExpiryAlerts ? "left-7" : "left-1"
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* Item 3: Upcoming Calving & Ready to Breed */}
+                    <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 hover:border-pink-300 dark:hover:border-pink-700 transition-colors">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-pink-500/10 text-pink-600 dark:text-pink-400 shrink-0 mt-0.5">
+                          <Heart className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm text-slate-900 dark:text-white">
+                            Panganganak (Calving / Kidding) & Breeding
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Alerto 1 linggo bago manganak ang inahin, at abiso kapag handa na muling mag-breed.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleNotif("breedingCalvingAlerts")}
+                        className={`w-12 h-6 rounded-full transition-colors relative shrink-0 ${
+                          notifications.breedingCalvingAlerts ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${
+                            notifications.breedingCalvingAlerts ? "left-7" : "left-1"
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* Item 4: Vaccination Due Dates */}
+                    <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 hover:border-blue-300 dark:hover:border-blue-700 transition-colors">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5">
+                          <Syringe className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm text-slate-900 dark:text-white">
+                            Takdang Araw ng Bakuna (Vaccination Due)
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Paalala para sa follow-up doses, deworming, at taunang mandatory vaccines (tulad ng HS).
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleNotif("vaccinationDueAlerts")}
+                        className={`w-12 h-6 rounded-full transition-colors relative shrink-0 ${
+                          notifications.vaccinationDueAlerts ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${
+                            notifications.vaccinationDueAlerts ? "left-7" : "left-1"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+                    <Button
+                      type="submit"
+                      disabled={isSaving}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 shadow-md shadow-emerald-950/20"
+                    >
+                      <Save className="h-4 w-4 mr-2" />
+                      {isSaving ? "Sine-save..." : "I-save ang Alert Preferences"}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* TAB 3: SECURITY & PASSWORD */}
+          {activeTab === "security" && (
+            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-xs uppercase tracking-wider">
+                  <ShieldCheck className="h-4 w-4" /> Proteksyon at Login
+                </div>
+                <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                  Seguridad ng Account & Password
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  Baguhin ang iyong password at pamahalaan ang antas ng proteksyon ng inyong farm account.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="p-6 space-y-6">
+                {/* Active Role Card */}
+                <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/40 dark:border-blue-900/40 dark:bg-blue-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-blue-500 text-white shadow-md">
+                      <User className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Kasalukuyang Nakalog-in na Account</p>
+                      <p className="font-bold text-slate-900 dark:text-white text-base">
+                        {farmData.email}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
+                    Role: FarmWorker / Administrator
+                  </span>
+                </div>
+
+                <form onSubmit={handlePasswordUpdate} className="space-y-4 max-w-lg">
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-emerald-500" />
+                    Baguhin ang Password
+                  </h3>
+
+                  {/* Current Password */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="currentPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Kasalukuyang Password (Current Password)
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="currentPassword"
+                        type={showCurrentPassword ? "text" : "password"}
+                        value={securityForm.currentPassword}
+                        onChange={(e) => setSecurityForm({ ...securityForm, currentPassword: e.target.value })}
+                        placeholder="••••••••"
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      >
+                        {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* New Password */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="newPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Bagong Password (New Password)
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="newPassword"
+                        type={showNewPassword ? "text" : "password"}
+                        value={securityForm.newPassword}
+                        onChange={(e) => setSecurityForm({ ...securityForm, newPassword: e.target.value })}
+                        placeholder="••••••••"
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      >
+                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Confirm Password */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="confirmPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Kumpirmahin ang Bagong Password
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="confirmPassword"
+                        type={showConfirmPassword ? "text" : "password"}
+                        value={securityForm.confirmPassword}
+                        onChange={(e) => setSecurityForm({ ...securityForm, confirmPassword: e.target.value })}
+                        placeholder="••••••••"
+                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      >
+                        {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-md shadow-emerald-950/20"
+                  >
+                    I-update ang Password
                   </Button>
                 </form>
               </CardContent>
             </Card>
           )}
 
-          {activeTab === "notifications" && (
-            <Card className="border-none shadow-md dark:bg-slate-800">
-              <CardHeader>
-                <CardTitle className="dark:text-white">Notification Preferences</CardTitle>
-                <CardDescription>Choose what events you want to be notified about.</CardDescription>
+          {/* TAB 4: SYSTEM & AI ENGINE */}
+          {activeTab === "system" && (
+            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400 font-bold text-xs uppercase tracking-wider">
+                  <Cpu className="h-4 w-4" /> AI Diagnostics & Engine
+                </div>
+                <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                  System Preferences at AI Integration
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  Pamahalaan ang mga integrated AI model, camera motion detection, at sensor hardware.
+                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 border rounded-xl dark:border-slate-700">
-                    <div>
-                      <p className="font-medium text-slate-800 dark:text-slate-200">Email Alerts</p>
-                      <p className="text-sm text-slate-500 dark:text-slate-400">Receive daily digest and important updates via email.</p>
+
+              <CardContent className="p-6 space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* AI Model Card */}
+                  <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/30 dark:border-purple-900/40 dark:bg-purple-950/20 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-purple-500" />
+                        AI Farm Veterinarian Model
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-200 text-purple-800 dark:bg-purple-900 dark:text-purple-300 font-bold">
+                        ACTIVE
+                      </span>
                     </div>
-                    <button 
-                      onClick={() => toggleNotification("emailAlerts")}
-                      className={`w-12 h-6 rounded-full transition-colors relative ${notifications.emailAlerts ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
-                      aria-label="Toggle Email Alerts"
-                      title="Toggle Email Alerts"
-                    >
-                      <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${notifications.emailAlerts ? 'left-7' : 'left-1'}`} />
-                    </button>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Pinapagana ng <strong>Groq Cloud AI (GPT-OSS-120B)</strong> para sa agarang diagnosis sa sintomas, tamang dosis ng gamot, at breeding calendar.
+                    </p>
                   </div>
 
-                  <div className="flex items-center justify-between p-4 border rounded-xl dark:border-slate-700">
-                    <div>
-                      <p className="font-medium text-slate-800 dark:text-slate-200">SMS Alerts</p>
-                      <p className="text-sm text-slate-500 dark:text-slate-400">Receive urgent text messages for critical events.</p>
+                  {/* Hardware Scanner Engine Card */}
+                  <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/30 dark:border-blue-900/40 dark:bg-blue-950/20 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                        <Smartphone className="h-4 w-4 text-blue-500" />
+                        High-Speed Motion Camera
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-200 text-blue-800 dark:bg-blue-900 dark:text-blue-300 font-bold">
+                        25 FPS
+                      </span>
                     </div>
-                    <button 
-                      onClick={() => toggleNotification("smsAlerts")}
-                      className={`w-12 h-6 rounded-full transition-colors relative ${notifications.smsAlerts ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
-                      aria-label="Toggle SMS Alerts"
-                      title="Toggle SMS Alerts"
-                    >
-                      <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${notifications.smsAlerts ? 'left-7' : 'left-1'}`} />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-4 border rounded-xl dark:border-slate-700">
-                    <div>
-                      <p className="font-medium text-slate-800 dark:text-slate-200">Health Warnings</p>
-                      <p className="text-sm text-slate-500 dark:text-slate-400">Notify me immediately if an animal shows signs of illness.</p>
-                    </div>
-                    <button 
-                      onClick={() => toggleNotification("healthWarnings")}
-                      className={`w-12 h-6 rounded-full transition-colors relative ${notifications.healthWarnings ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
-                      aria-label="Toggle Health Warnings"
-                      title="Toggle Health Warnings"
-                    >
-                      <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${notifications.healthWarnings ? 'left-7' : 'left-1'}`} />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-4 border rounded-xl dark:border-slate-700">
-                    <div>
-                      <p className="font-medium text-slate-800 dark:text-slate-200">Inventory Low Alerts</p>
-                      <p className="text-sm text-slate-500 dark:text-slate-400">Notify me when feed or medicine stock is running low.</p>
-                    </div>
-                    <button 
-                      onClick={() => toggleNotification("inventoryLow")}
-                      className={`w-12 h-6 rounded-full transition-colors relative ${notifications.inventoryLow ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
-                      aria-label="Toggle Inventory Alerts"
-                      title="Toggle Inventory Alerts"
-                    >
-                      <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${notifications.inventoryLow ? 'left-7' : 'left-1'}`} />
-                    </button>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Hardware GPU-accelerated detection para mabasa ang QR at barcode kahit malikot o gumagalaw ang hayop sa kulungan.
+                    </p>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          )}
 
-          {activeTab === "security" && (
-            <Card className="border-none shadow-md dark:bg-slate-800">
-              <CardHeader>
-                <CardTitle className="dark:text-white">Security Settings</CardTitle>
-                <CardDescription>Manage your email, password, and security preferences.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-8">
-                
-                {/* Update Email Section */}
-                <div className="space-y-4 max-w-md">
-                  <h4 className="font-semibold text-slate-800 dark:text-slate-200">Change Email Address</h4>
-                  <div className="space-y-2">
-                    <Label htmlFor="securityCurrentPassword" className="dark:text-slate-300">Current Password</Label>
-                    <div className="relative">
-                      <Input
-                        id="securityCurrentPassword"
-                        name="currentPassword"
-                        type={showCurrentPassword ? "text" : "password"}
-                        autoComplete="current-password"
-                        value={securityForm.currentPassword}
-                        onChange={handleSecurityInputChange}
-                        placeholder="••••••••"
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
-                        aria-label={showCurrentPassword ? "Hide password" : "Show password"}
-                      >
-                        {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
+                {/* Database Connectivity Info */}
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-emerald-500 text-white">
+                      <Database className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white">Cloud Database & Auto-Backup</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Konektado sa Supabase PostgreSQL Transaction Pooler (Tokyo/Singapore)</p>
                     </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="securityEmail" className="dark:text-slate-300">New Email Address</Label>
-                    <Input
-                      id="securityEmail"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      value={securityForm.email}
-                      onChange={handleSecurityInputChange}
-                      placeholder="new.email@example.com"
-                      className="dark:bg-slate-700 dark:border-slate-600 dark:text-white"
-                    />
-                  </div>
-                  <Button onClick={handleEmailUpdate} type="button" className="bg-emerald-600 hover:bg-emerald-700 text-white w-full">Update Email</Button>
-                </div>
-
-                <div className="border-t dark:border-slate-700 pt-6 space-y-4 max-w-md">
-                  <h4 className="font-semibold text-slate-800 dark:text-slate-200">Change Password</h4>
-                  <div className="space-y-2">
-                    <Label htmlFor="passwordCurrent" className="dark:text-slate-300">Current Password</Label>
-                    <div className="relative">
-                      <Input
-                        id="passwordCurrent"
-                        name="currentPassword"
-                        type={showCurrentPassword ? "text" : "password"}
-                        autoComplete="current-password"
-                        value={securityForm.currentPassword}
-                        onChange={handleSecurityInputChange}
-                        placeholder="••••••••"
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
-                        aria-label={showCurrentPassword ? "Hide password" : "Show password"}
-                      >
-                        {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="newPassword" className="dark:text-slate-300">New Password</Label>
-                    <div className="relative">
-                      <Input
-                        id="newPassword"
-                        name="newPassword"
-                        type={showNewPassword ? "text" : "password"}
-                        autoComplete="new-password"
-                        value={securityForm.newPassword}
-                        onChange={handleSecurityInputChange}
-                        placeholder="••••••••"
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
-                        aria-label={showNewPassword ? "Hide password" : "Show password"}
-                      >
-                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="confirmPassword" className="dark:text-slate-300">Confirm New Password</Label>
-                    <div className="relative">
-                      <Input
-                        id="confirmPassword"
-                        name="confirmPassword"
-                        type={showConfirmPassword ? "text" : "password"}
-                        autoComplete="new-password"
-                        value={securityForm.confirmPassword}
-                        onChange={handleSecurityInputChange}
-                        placeholder="••••••••"
-                        className="dark:bg-slate-700 dark:border-slate-600 dark:text-white pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
-                        aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                      >
-                        {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-                  <Button onClick={handlePasswordUpdate} type="button" className="bg-emerald-600 hover:bg-emerald-700 text-white w-full">Update Password</Button>
-                </div>
-
-                <div className="pt-6 border-t dark:border-slate-700 max-w-md">
-                  <h4 className="font-semibold text-rose-600 mb-2">Danger Zone</h4>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Once you delete your account, there is no going back. Please be certain.</p>
-                  <Button variant="destructive" className="w-full">Delete Account</Button>
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Connected ✓</span>
                 </div>
               </CardContent>
             </Card>
