@@ -272,7 +272,7 @@ func resolvePostgresDSN() string {
 	}
 	if databaseURL != "" {
 		// Use port 6543 (Supabase Transaction Pooler) to avoid EMAXCONNSESSION max client limits in serverless
-		if strings.Contains(databaseURL, "pooler.supabase.com:5432") {
+		if strings.Contains(databaseURL, "supabase.com:5432") || strings.Contains(databaseURL, "supabase.co:5432") {
 			databaseURL = strings.Replace(databaseURL, ":5432", ":6543", 1)
 		}
 		return databaseURL
@@ -389,12 +389,20 @@ func InitDatabase() error {
 
 func EnsureDatabase() error {
 	if DB != nil {
-		return nil
+		if sqlDB, err := DB.DB(); err == nil {
+			if err := sqlDB.Ping(); err == nil {
+				return nil
+			}
+		}
 	}
 	dbMu.Lock()
 	defer dbMu.Unlock()
 	if DB != nil {
-		return nil
+		if sqlDB, err := DB.DB(); err == nil {
+			if err := sqlDB.Ping(); err == nil {
+				return nil
+			}
+		}
 	}
 	return InitDatabase()
 }
