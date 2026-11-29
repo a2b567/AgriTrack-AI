@@ -4,17 +4,29 @@ import { useNavigate } from "react-router-dom"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Search, Plus, X } from "lucide-react"
+import { Search, Plus, X, Camera, Tractor } from "lucide-react"
 import { Label } from "@/components/ui/label"
+import {
+  calculateAge,
+  STATUS_OPTIONS,
+  getStatusBadgeClass,
+  compressImageFile,
+} from "@/lib/livestockUtils"
 
-// Interface matching backend struct
-interface Livestock {
+export interface Livestock {
   id: number
   animal_code: string
-  rfid_number: string
+  rfid_number?: string
+  barcode_number?: string
+  animal_name?: string
   species: string
   breed: string
+  gender?: string
+  birth_date?: string
+  weight?: number
   health_status: string
+  breeding_status?: string
+  image_url?: string
 }
 
 export default function LivestockPage() {
@@ -22,12 +34,20 @@ export default function LivestockPage() {
   const [animals, setAnimals] = useState<Livestock[]>([])
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [isCompressing, setIsCompressing] = useState(false)
+
   const [formData, setFormData] = useState({
     animal_code: "",
     rfid_number: "",
-    species: "",
+    species: "Cattle",
     breed: "",
+    gender: "Male",
+    birth_date: "",
+    weight: "",
     health_status: "Healthy",
+    image_url: "",
   })
 
   useEffect(() => {
@@ -46,16 +66,54 @@ export default function LivestockPage() {
   }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData({ ...formData, [e.target.id]: e.target.value })
+    setFormData({ ...formData, [e.target.id || e.target.name]: e.target.value })
+  }
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    try {
+      setIsCompressing(true)
+      const compressedDataUrl = await compressImageFile(file)
+      setFormData(prev => ({ ...prev, image_url: compressedDataUrl }))
+    } catch (error) {
+      console.error("Failed to process image", error)
+      alert("Failed to process image. Please try a different photo.")
+    } finally {
+      setIsCompressing(false)
+    }
   }
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      await api.post("/livestock/", formData)
+      const payload = {
+        animal_code: formData.animal_code.trim(),
+        rfid_number: formData.rfid_number.trim() || undefined,
+        species: formData.species,
+        breed: formData.breed.trim(),
+        gender: formData.gender,
+        birth_date: formData.birth_date ? new Date(formData.birth_date).toISOString() : null,
+        weight: formData.weight ? parseFloat(formData.weight) : 0,
+        health_status: formData.health_status,
+        image_url: formData.image_url,
+      }
+
+      await api.post("/livestock/", payload)
       setShowAddModal(false)
       fetchAnimals()
-      setFormData({ animal_code: "", rfid_number: "", species: "", breed: "", health_status: "Healthy" })
+      setFormData({
+        animal_code: "",
+        rfid_number: "",
+        species: "Cattle",
+        breed: "",
+        gender: "Male",
+        birth_date: "",
+        weight: "",
+        health_status: "Healthy",
+        image_url: "",
+      })
     } catch (error) {
       console.error("Failed to add animal", error)
       alert("Error adding animal. Make sure the Code and RFID are unique.")
@@ -63,35 +121,66 @@ export default function LivestockPage() {
   }
 
   const exportToCSV = () => {
-    const headers = ["ID", "Code", "RFID", "Species", "Breed", "Health Status"];
+    const headers = ["ID", "Code", "RFID", "Species", "Breed", "Gender", "Birth Date", "Age", "Weight (kg)", "Status"]
     const csvContent = [
       headers.join(","),
-      ...animals.map(a => `${a.id},${a.animal_code},${a.rfid_number},${a.species},${a.breed},${a.health_status}`)
-    ].join("\n");
+      ...animals.map(a =>
+        [
+          a.id,
+          `"${a.animal_code || ""}"`,
+          `"${a.rfid_number || ""}"`,
+          `"${a.species || ""}"`,
+          `"${a.breed || ""}"`,
+          `"${a.gender || ""}"`,
+          `"${a.birth_date ? new Date(a.birth_date).toLocaleDateString() : ""}"`,
+          `"${calculateAge(a.birth_date)}"`,
+          a.weight || 0,
+          `"${a.health_status || "Healthy"}"`,
+        ].join(",")
+      ),
+    ].join("\n")
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    link.setAttribute("href", url);
-    link.setAttribute("download", "livestock_export.csv");
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+    const link = document.createElement("a")
+    const url = URL.createObjectURL(blob)
+    link.setAttribute("href", url)
+    link.setAttribute("download", "livestock_export.csv")
+    link.style.visibility = "hidden"
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
   }
+
+  const filteredAnimals = animals.filter(animal => {
+    const q = searchQuery.toLowerCase().trim()
+    const matchesSearch =
+      !q ||
+      animal.animal_code?.toLowerCase().includes(q) ||
+      animal.rfid_number?.toLowerCase().includes(q) ||
+      animal.species?.toLowerCase().includes(q) ||
+      animal.breed?.toLowerCase().includes(q) ||
+      animal.gender?.toLowerCase().includes(q) ||
+      animal.health_status?.toLowerCase().includes(q)
+
+    const matchesStatus =
+      statusFilter === "ALL" ||
+      animal.health_status?.toLowerCase() === statusFilter.toLowerCase()
+
+    return matchesSearch && matchesStatus
+  })
 
   return (
     <div className="space-y-6 relative">
-      <div className="flex justify-between items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Livestock Management</h2>
-          <p className="text-slate-600 dark:text-slate-400">Manage all your animals across the farm.</p>
+          <p className="text-slate-600 dark:text-slate-400">Track and manage animals, weights, ages, and health status.</p>
         </div>
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={exportToCSV} className="border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
+        <div className="flex gap-3 w-full sm:w-auto">
+          <Button variant="outline" onClick={exportToCSV} className="flex-1 sm:flex-none border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
             Export CSV
           </Button>
-          <Button onClick={() => setShowAddModal(true)} className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/20">
+          <Button onClick={() => setShowAddModal(true)} className="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/20">
             <Plus className="mr-2 h-4 w-4" /> Add Animal
           </Button>
         </div>
@@ -99,59 +188,138 @@ export default function LivestockPage() {
 
       <Card className="border border-slate-200 bg-white/90 shadow-[0_20px_40px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-900/80 dark:shadow-[0_20px_40px_rgba(2,6,23,0.28)]">
         <CardHeader className="py-4">
-          <div className="flex items-center gap-4">
-            <div className="relative flex-1 max-w-sm">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+            <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-              <Input 
+              <Input
                 id="searchAnimals"
                 name="searchAnimals"
                 autoComplete="off"
-                aria-label="Search by ID or RFID"
-                placeholder="Search by ID or RFID..." 
-                className="pl-9 border-slate-300 bg-slate-50 text-slate-800 placeholder:text-slate-500 focus-visible:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400" 
+                aria-label="Search by code, RFID, breed, or status"
+                placeholder="Search by code, RFID, species, breed..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 border-slate-300 bg-slate-50 text-slate-800 placeholder:text-slate-500 focus-visible:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
               />
             </div>
-            <Button variant="outline" className="border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white">Filter</Button>
+
+            <div className="flex items-center gap-2">
+              <Label htmlFor="statusFilter" className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">Filter Status:</Label>
+              <select
+                id="statusFilter"
+                name="statusFilter"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="flex h-9 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <option value="ALL">All Statuses</option>
+                {STATUS_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </CardHeader>
+
         <CardContent>
           {loading ? (
             <p className="text-center py-8 text-slate-400">Loading animals...</p>
-          ) : animals.length === 0 ? (
+          ) : filteredAnimals.length === 0 ? (
             <div className="text-center py-12 border-2 border-dashed border-slate-700 rounded-lg bg-slate-950/30">
-              <h3 className="text-lg font-medium text-slate-100">No animals found</h3>
-              <p className="text-slate-400 mt-1">Get started by creating a new animal record.</p>
-              <Button onClick={() => setShowAddModal(true)} className="mt-4 bg-emerald-600 hover:bg-emerald-500">
-                <Plus className="mr-2 h-4 w-4" /> Add Animal
-              </Button>
+              <h3 className="text-lg font-medium text-slate-100">
+                {animals.length === 0 ? "No animals found" : "No matching animals"}
+              </h3>
+              <p className="text-slate-400 mt-1">
+                {animals.length === 0 ? "Get started by creating a new animal record." : "Try adjusting your search query or status filter."}
+              </p>
+              {animals.length === 0 && (
+                <Button onClick={() => setShowAddModal(true)} className="mt-4 bg-emerald-600 hover:bg-emerald-500">
+                  <Plus className="mr-2 h-4 w-4" /> Add Animal
+                </Button>
+              )}
             </div>
           ) : (
             <div className="relative overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900/80">
               <table className="w-full text-sm text-left">
                 <thead className="text-xs uppercase border-b border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   <tr>
-                    <th className="px-6 py-3 font-semibold">Code</th>
-                    <th className="px-6 py-3 font-semibold">Species</th>
-                    <th className="px-6 py-3 font-semibold">Breed</th>
-                    <th className="px-6 py-3 font-semibold">RFID Tag</th>
-                    <th className="px-6 py-3 font-semibold">Status</th>
-                    <th className="px-6 py-3 text-right font-semibold">Actions</th>
+                    <th className="px-4 py-3 font-semibold">Animal</th>
+                    <th className="px-4 py-3 font-semibold">Species & Breed</th>
+                    <th className="px-4 py-3 font-semibold">Gender</th>
+                    <th className="px-4 py-3 font-semibold">Age (DOB)</th>
+                    <th className="px-4 py-3 font-semibold">Weight</th>
+                    <th className="px-4 py-3 font-semibold">RFID Tag</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 text-right font-semibold">Action</th>
                   </tr>
                 </thead>
-                <tbody className="bg-white dark:bg-slate-900/80">
-                  {animals.map((animal) => (
-                    <tr key={animal.id} className="border-b border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/80">
-                      <td className="px-6 py-4 font-semibold text-slate-900 dark:text-slate-100">{animal.animal_code}</td>
-                      <td className="px-6 py-4 text-slate-700 dark:text-slate-300">{animal.species}</td>
-                      <td className="px-6 py-4 text-slate-700 dark:text-slate-300">{animal.breed}</td>
-                      <td className="px-6 py-4 text-slate-700 dark:text-slate-200">{animal.rfid_number || "N/A"}</td>
-                      <td className="px-6 py-4">
-                        <span className="rounded-full border border-emerald-500/40 bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 shadow-sm dark:border-emerald-300/50 dark:bg-emerald-500/20 dark:text-emerald-100">
+                <tbody className="bg-white dark:bg-slate-900/80 divide-y divide-slate-200 dark:divide-slate-800">
+                  {filteredAnimals.map((animal) => (
+                    <tr key={animal.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">
+                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
+                        <div className="flex items-center gap-3">
+                          {animal.image_url ? (
+                            <img
+                              src={animal.image_url}
+                              alt={animal.animal_code}
+                              className="h-10 w-10 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                            />
+                          ) : (
+                            <div className="h-10 w-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0 border border-emerald-300/40">
+                              <Tractor className="h-5 w-5" />
+                            </div>
+                          )}
+                          <div>
+                            <span className="font-bold text-slate-900 dark:text-white block">{animal.animal_code}</span>
+                            {animal.animal_name && (
+                              <span className="text-xs text-slate-500 dark:text-slate-400">{animal.animal_name}</span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                        <div className="font-medium text-slate-900 dark:text-slate-200">{animal.species}</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">{animal.breed || "Standard"}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                          animal.gender === "Female"
+                            ? "bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300"
+                            : "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+                        }`}>
+                          {animal.gender === "Female" ? "♀ Female" : "♂ Male"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                        <div className="font-medium text-slate-900 dark:text-slate-100">
+                          {calculateAge(animal.birth_date)}
+                        </div>
+                        {animal.birth_date && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            DOB: {new Date(animal.birth_date).toLocaleDateString()}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">
+                        {animal.weight ? `${animal.weight.toFixed(1)} kg` : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 font-mono">
+                        {animal.rfid_number || "None"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold shadow-sm inline-block ${getStatusBadgeClass(animal.health_status)}`}>
                           {animal.health_status || "Healthy"}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right">
-                        <Button variant="ghost" size="sm" className="font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:text-white dark:hover:bg-slate-700" onClick={() => navigate(`/livestock/${animal.id}`)}>View</Button>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:text-white dark:hover:bg-slate-700"
+                          onClick={() => navigate(`/livestock/${animal.id}`)}
+                        >
+                          View
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -164,8 +332,8 @@ export default function LivestockPage() {
 
       {/* Add Animal Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl relative animate-in fade-in zoom-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl relative animate-in fade-in zoom-in duration-200 my-8">
             <button
               onClick={() => setShowAddModal(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-slate-200"
@@ -177,48 +345,205 @@ export default function LivestockPage() {
             <h3 className="text-xl font-bold text-slate-100 mb-4">Add New Animal</h3>
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="animal_code" className="text-slate-200">Animal Code</Label>
-                <Input id="animal_code" value={formData.animal_code} onChange={handleInputChange} required placeholder="e.g. COW-001" className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400" />
+              {/* Picture Upload Field */}
+              <div className="space-y-2 border border-slate-700/80 rounded-xl p-3 bg-slate-950/40">
+                <Label htmlFor="animalPhoto" className="text-slate-200 font-medium text-sm flex items-center gap-1.5">
+                  <Camera size={16} className="text-emerald-400" /> Animal Picture (Larawan)
+                </Label>
+                <div className="flex items-center gap-4">
+                  {formData.image_url ? (
+                    <div className="relative h-16 w-16 rounded-xl overflow-hidden border border-emerald-500/50 shrink-0">
+                      <img src={formData.image_url} alt="Animal Preview" className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, image_url: "" })}
+                        className="absolute top-1 right-1 bg-black/80 rounded-full p-1 text-white hover:bg-rose-600 transition-colors"
+                        title="Remove photo"
+                        aria-label="Remove photo"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="h-16 w-16 rounded-xl bg-slate-800 border-2 border-dashed border-slate-600 flex items-center justify-center text-slate-400 shrink-0">
+                      <Camera size={22} />
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <input
+                      id="animalPhoto"
+                      name="animalPhoto"
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      disabled={isCompressing}
+                      className="text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      {isCompressing ? "Optimizing image..." : "Take photo or upload JPEG/PNG"}
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="rfid_number" className="text-slate-200">RFID Tag Number</Label>
-                <Input id="rfid_number" value={formData.rfid_number} onChange={handleInputChange} placeholder="Scan or type RFID..." className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
+              {/* Code & RFID */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="species" className="text-slate-200">Species</Label>
+                  <Label htmlFor="animal_code" className="text-slate-200">Animal Code *</Label>
+                  <Input
+                    id="animal_code"
+                    name="animal_code"
+                    value={formData.animal_code}
+                    onChange={handleInputChange}
+                    required
+                    placeholder="e.g. COW-001"
+                    className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rfid_number" className="text-slate-200">RFID Tag</Label>
+                  <Input
+                    id="rfid_number"
+                    name="rfid_number"
+                    value={formData.rfid_number}
+                    onChange={handleInputChange}
+                    placeholder="Scan or type RFID..."
+                    className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400"
+                  />
+                </div>
+              </div>
+
+              {/* Species & Breed */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="species" className="text-slate-200">Species *</Label>
                   <select
                     id="species"
                     name="species"
                     value={formData.species}
-                    onChange={handleInputChange as any}
+                    onChange={handleInputChange}
                     required
-                    title="Species"
-                    aria-label="Select Species"
                     className="flex h-10 w-full rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
-                    <option value="" disabled className="bg-slate-800">Select species...</option>
-                    <option value="Cattle" className="bg-slate-800">Cattle</option>
-                    <option value="Sheep" className="bg-slate-800">Sheep</option>
-                    <option value="Pig" className="bg-slate-800">Pig</option>
-                    <option value="Chicken" className="bg-slate-800">Chicken</option>
-                    <option value="Goat" className="bg-slate-800">Goat</option>
-                    <option value="Horse" className="bg-slate-800">Horse</option>
-                    <option value="Other" className="bg-slate-800">Other</option>
+                    <option value="Cattle">Cattle (Baka)</option>
+                    <option value="Goat">Goat (Kambing)</option>
+                    <option value="Pig">Pig (Baboy)</option>
+                    <option value="Sheep">Sheep (Tupa)</option>
+                    <option value="Horse">Horse (Kabayo)</option>
+                    <option value="Chicken">Chicken (Manok)</option>
+                    <option value="Other">Other</option>
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="breed" className="text-slate-200">Breed</Label>
-                  <Input id="breed" value={formData.breed} onChange={handleInputChange} required placeholder="e.g. Angus" className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400" />
+                  <Label htmlFor="breed" className="text-slate-200">Breed *</Label>
+                  <Input
+                    id="breed"
+                    name="breed"
+                    value={formData.breed}
+                    onChange={handleInputChange}
+                    required
+                    placeholder="e.g. Angus, Boer, Duroc"
+                    className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400"
+                  />
                 </div>
               </div>
 
-              <div className="pt-4 flex justify-end gap-3">
-                <Button type="button" variant="outline" onClick={() => setShowAddModal(false)} className="border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700">Cancel</Button>
-                <Button type="submit" className="bg-emerald-600 hover:bg-emerald-500">Save Animal</Button>
+              {/* Gender & Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="gender" className="text-slate-200">Gender *</Label>
+                  <select
+                    id="gender"
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleInputChange}
+                    required
+                    className="flex h-10 w-full rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  >
+                    <option value="Male">Male (♂ Lalaki / Toro / Barako)</option>
+                    <option value="Female">Female (♀ Babae / Inahing)</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="health_status" className="text-slate-200">Status *</Label>
+                  <select
+                    id="health_status"
+                    name="health_status"
+                    value={formData.health_status}
+                    onChange={handleInputChange}
+                    required
+                    className="flex h-10 w-full rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  >
+                    {STATUS_OPTIONS.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Date of Birth (with computed age) & Weight */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="birth_date" className="text-slate-200">Date of Birth</Label>
+                    {formData.birth_date && (
+                      <span className="text-xs text-emerald-400 font-semibold">
+                        {calculateAge(formData.birth_date)}
+                      </span>
+                    )}
+                  </div>
+                  <Input
+                    id="birth_date"
+                    name="birth_date"
+                    type="date"
+                    value={formData.birth_date}
+                    onChange={handleInputChange}
+                    className="border-slate-600 bg-slate-800 text-white"
+                  />
+                  {formData.birth_date && (
+                    <p className="text-[11px] text-emerald-400/90 font-medium">
+                      Calculated Age: {calculateAge(formData.birth_date)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="weight" className="text-slate-200">Weight (Timbang in kg)</Label>
+                  <div className="relative">
+                    <Input
+                      id="weight"
+                      name="weight"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={formData.weight}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 250.5"
+                      className="border-slate-600 bg-slate-800 text-white pr-10"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                      kg
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 flex justify-end gap-3 border-t border-slate-700/80">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowAddModal(false)}
+                  className="border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isCompressing}
+                  className="bg-emerald-600 hover:bg-emerald-500 font-semibold"
+                >
+                  Save Animal
+                </Button>
               </div>
             </form>
           </div>

@@ -15,7 +15,7 @@ type Livestock struct {
 	Species           string         `json:"species"`
 	Breed             string         `json:"breed"`
 	Gender            string         `json:"gender"`
-	BirthDate         time.Time      `json:"birth_date"`
+	BirthDate         *time.Time     `json:"birth_date,omitempty"`
 	Weight            float64        `json:"weight"`
 	Color             string         `json:"color"`
 	HealthStatus      string         `json:"health_status"` // Healthy, Sick, Under Treatment
