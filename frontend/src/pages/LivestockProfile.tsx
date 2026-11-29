@@ -143,6 +143,7 @@ export default function LivestockProfile() {
         species: editFormData.species,
         breed: editFormData.breed.trim(),
         rfid_number: editFormData.rfid_number.trim() || undefined,
+        barcode_number: animal.barcode_number || animal.animal_code,
         gender: editFormData.gender,
         birth_date: editFormData.birth_date ? new Date(editFormData.birth_date).toISOString() : null,
         weight: editFormData.weight ? parseFloat(editFormData.weight) : 0,
@@ -151,9 +152,10 @@ export default function LivestockProfile() {
       })
       setShowEditModal(false)
       fetchAnimal()
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to update animal", error)
-      alert("Failed to update animal details.")
+      const errDetail = error.response?.data?.details || error.response?.data?.error
+      alert(errDetail ? `Error updating animal: ${errDetail}` : "Failed to update animal details.")
     }
   }
 

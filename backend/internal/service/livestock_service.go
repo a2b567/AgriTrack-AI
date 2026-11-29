@@ -1,6 +1,8 @@
 package service
 
 import (
+	"time"
+
 	"backend/internal/domain"
 	"backend/internal/repository"
 )
@@ -23,6 +25,12 @@ func NewLivestockService(repo repository.LivestockRepository) LivestockService {
 }
 
 func (s *livestockService) CreateLivestock(livestock *domain.Livestock) error {
+	if livestock.BarcodeNumber == "" && livestock.AnimalCode != "" {
+		livestock.BarcodeNumber = livestock.AnimalCode
+	}
+	if livestock.RegistrationDate.IsZero() {
+		livestock.RegistrationDate = time.Now()
+	}
 	return s.repo.Create(livestock)
 }
 
@@ -39,6 +47,9 @@ func (s *livestockService) GetLivestockByRFID(rfid string) (*domain.Livestock, e
 }
 
 func (s *livestockService) UpdateLivestock(livestock *domain.Livestock) error {
+	if livestock.BarcodeNumber == "" && livestock.AnimalCode != "" {
+		livestock.BarcodeNumber = livestock.AnimalCode
+	}
 	return s.repo.Update(livestock)
 }
 

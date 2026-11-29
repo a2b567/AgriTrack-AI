@@ -25,7 +25,7 @@ func (h *LivestockHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.livestockService.CreateLivestock(&livestock); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create livestock"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create livestock", "details": err.Error()})
 		return
 	}
 
@@ -85,7 +85,7 @@ func (h *LivestockHandler) Update(c *gin.Context) {
 	livestock.ID = uint(id)
 
 	if err := h.livestockService.UpdateLivestock(&livestock); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update livestock"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update livestock", "details": err.Error()})
 		return
 	}
 

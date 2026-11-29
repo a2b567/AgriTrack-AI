@@ -91,6 +91,7 @@ export default function LivestockPage() {
       const payload = {
         animal_code: formData.animal_code.trim(),
         rfid_number: formData.rfid_number.trim() || undefined,
+        barcode_number: formData.animal_code.trim(),
         species: formData.species,
         breed: formData.breed.trim(),
         gender: formData.gender,
@@ -114,9 +115,18 @@ export default function LivestockPage() {
         health_status: "Healthy",
         image_url: "",
       })
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to add animal", error)
-      alert("Error adding animal. Make sure the Code and RFID are unique.")
+      const errDetail = error.response?.data?.details || error.response?.data?.error
+      if (errDetail && errDetail.toLowerCase().includes("rfid")) {
+        alert("Error: The RFID tag number is already assigned to another animal.")
+      } else if (errDetail && errDetail.toLowerCase().includes("code")) {
+        alert("Error: The Animal Code is already in use. Please use a unique Code.")
+      } else if (errDetail) {
+        alert(`Error adding animal: ${errDetail}`)
+      } else {
+        alert("Error adding animal. Make sure the Code and RFID are unique.")
+      }
     }
   }
 
