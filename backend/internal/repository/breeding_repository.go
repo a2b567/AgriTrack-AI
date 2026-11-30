@@ -2,10 +2,16 @@ package repository
 
 import (
 	"strings"
+	"sync"
 	"time"
 
 	"backend/internal/domain"
 	"gorm.io/gorm"
+)
+
+var (
+	lastPregSync time.Time
+	pregSyncMu   sync.Mutex
 )
 
 type BreedingRepository struct {
@@ -38,29 +44,48 @@ func GetSpeciesGestationDays(species string) int {
 
 // SyncPregnantLivestock ensures every animal marked as Pregnant in livestock table
 // has an active confirmed breeding record so they appear in Breeding and Dashboard counts.
+// Throttled to 3 minutes and batch-checked to avoid N+1 queries.
 func SyncPregnantLivestock(db *gorm.DB) error {
+	pregSyncMu.Lock()
+	if time.Since(lastPregSync) < 3*time.Minute {
+		pregSyncMu.Unlock()
+		return nil
+	}
+	lastPregSync = time.Now()
+	pregSyncMu.Unlock()
+
 	var pregnantAnimals []domain.Livestock
 	err := db.Where("deleted_at IS NULL").
 		Where("(LOWER(health_status) LIKE '%pregnant%' OR LOWER(breeding_status) LIKE '%pregnant%')").
 		Where("health_status NOT IN ('Sold', 'Deceased', 'Dead')").
 		Find(&pregnantAnimals).Error
-	if err != nil {
+	if err != nil || len(pregnantAnimals) == 0 {
 		return err
 	}
 
-	now := time.Now()
-	for _, animal := range pregnantAnimals {
-		var activeCount int64
-		db.Model(&domain.BreedingRecord{}).
-			Where("female_animal_id = ? AND deleted_at IS NULL AND actual_birth_date IS NULL AND LOWER(pregnancy_status) IN ('pending', 'confirmed')", animal.ID).
-			Count(&activeCount)
+	var femaleIDs []uint
+	for _, a := range pregnantAnimals {
+		femaleIDs = append(femaleIDs, a.ID)
+	}
 
-		if activeCount == 0 {
+	var activeRecords []domain.BreedingRecord
+	db.Where("female_animal_id IN (?) AND deleted_at IS NULL AND actual_birth_date IS NULL AND LOWER(pregnancy_status) IN ('pending', 'confirmed')", femaleIDs).
+		Find(&activeRecords)
+
+	hasActiveMap := make(map[uint]bool, len(activeRecords))
+	for _, rec := range activeRecords {
+		hasActiveMap[rec.FemaleAnimalID] = true
+	}
+
+	now := time.Now()
+	var newRecords []domain.BreedingRecord
+	for _, animal := range pregnantAnimals {
+		if !hasActiveMap[animal.ID] {
 			gestDays := GetSpeciesGestationDays(animal.Species)
 			breedingDate := now.AddDate(0, 0, -30)
 			expectedBirth := breedingDate.AddDate(0, 0, gestDays)
 
-			record := domain.BreedingRecord{
+			newRecords = append(newRecords, domain.BreedingRecord{
 				FemaleAnimalID:    animal.ID,
 				BreedingDate:      breedingDate,
 				PregnancyStatus:   "Confirmed",
@@ -68,9 +93,11 @@ func SyncPregnantLivestock(db *gorm.DB) error {
 				Notes:             "Awtomatikong naitalang Buntis mula sa Livestock list",
 				CreatedAt:         now,
 				UpdatedAt:         now,
-			}
-			_ = db.Create(&record)
+			})
 		}
+	}
+	if len(newRecords) > 0 {
+		_ = db.CreateInBatches(newRecords, 20).Error
 	}
 	return nil
 }

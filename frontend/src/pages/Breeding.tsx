@@ -146,9 +146,29 @@ function getCountdownBadge(dueDateStr?: string | null, status?: string) {
 }
 
 export default function Breeding() {
-  const [records, setRecords] = useState<BreedingRecord[]>([])
-  const [animals, setAnimals] = useState<Livestock[]>([])
-  const [loading, setLoading] = useState(true)
+  const [records, setRecords] = useState<BreedingRecord[]>(() => {
+    try {
+      const cached = sessionStorage.getItem("agritrack_breeding_records")
+      return cached ? JSON.parse(cached) : []
+    } catch {
+      return []
+    }
+  })
+  const [animals, setAnimals] = useState<Livestock[]>(() => {
+    try {
+      const cached = sessionStorage.getItem("agritrack_livestock_cache")
+      return cached ? JSON.parse(cached) : []
+    } catch {
+      return []
+    }
+  })
+  const [loading, setLoading] = useState<boolean>(() => {
+    try {
+      return !sessionStorage.getItem("agritrack_breeding_records")
+    } catch {
+      return true
+    }
+  })
   const [showAddModal, setShowAddModal] = useState(false)
   const [statusFilter, setStatusFilter] = useState("all")
   const [searchTerm, setSearchTerm] = useState("")
@@ -173,13 +193,22 @@ export default function Breeding() {
   // Fetch records and livestock
   const fetchData = async () => {
     try {
-      setLoading(true)
       const [breedRes, animRes] = await Promise.all([
         api.get("/breeding/"),
         api.get("/livestock/"),
       ])
-      setRecords(Array.isArray(breedRes.data) ? breedRes.data : [])
-      setAnimals(Array.isArray(animRes.data) ? animRes.data : [])
+      if (Array.isArray(breedRes.data)) {
+        setRecords(breedRes.data)
+        try {
+          sessionStorage.setItem("agritrack_breeding_records", JSON.stringify(breedRes.data))
+        } catch {}
+      }
+      if (Array.isArray(animRes.data)) {
+        setAnimals(animRes.data)
+        try {
+          sessionStorage.setItem("agritrack_livestock_cache", JSON.stringify(animRes.data))
+        } catch {}
+      }
     } catch (error) {
       console.error("Failed to fetch breeding data", error)
     } finally {

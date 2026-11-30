@@ -10,32 +10,78 @@ import jsPDF from "jspdf"
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const [stats, setStats] = useState<any>(null)
-  const [alerts, setAlerts] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
+  const [stats, setStats] = useState<any>(() => {
+    try {
+      const cached = sessionStorage.getItem("agritrack_dashboard_stats")
+      return cached ? JSON.parse(cached) : null
+    } catch {
+      return null
+    }
+  })
+  const [alerts, setAlerts] = useState<any[]>(() => {
+    try {
+      const cached = sessionStorage.getItem("agritrack_dashboard_alerts")
+      return cached ? JSON.parse(cached) : []
+    } catch {
+      return []
+    }
+  })
+  const [loading, setLoading] = useState<boolean>(() => {
+    try {
+      return !sessionStorage.getItem("agritrack_dashboard_stats")
+    } catch {
+      return true
+    }
+  })
   const [isExporting, setIsExporting] = useState(false)
   const dashboardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const fetchData = async () => {
+    let isMounted = true
+
+    // Fetch stats and alerts independently so slow alerts never block dashboard rendering
+    const fetchStats = async () => {
       try {
-        const [statsRes, alertsRes] = await Promise.allSettled([
-          api.get("/analytics/dashboard"),
-          api.get("/notifications/"),
-        ])
-        if (statsRes.status === "fulfilled") {
-          setStats(statsRes.value.data)
-        }
-        if (alertsRes.status === "fulfilled" && Array.isArray(alertsRes.value.data)) {
-          setAlerts(alertsRes.value.data)
+        const res = await api.get("/analytics/dashboard")
+        if (isMounted && res.data) {
+          setStats(res.data)
+          try {
+            sessionStorage.setItem("agritrack_dashboard_stats", JSON.stringify(res.data))
+          } catch {
+            // ignore session storage quota errors
+          }
         }
       } catch (error) {
-        console.error("Failed to fetch dashboard data", error)
+        console.error("Failed to fetch dashboard stats", error)
       } finally {
-        setLoading(false)
+        if (isMounted) {
+          setLoading(false)
+        }
       }
     }
-    fetchData()
+
+    const fetchAlerts = async () => {
+      try {
+        const res = await api.get("/notifications/")
+        if (isMounted && Array.isArray(res.data)) {
+          setAlerts(res.data)
+          try {
+            sessionStorage.setItem("agritrack_dashboard_alerts", JSON.stringify(res.data))
+          } catch {
+            // ignore
+          }
+        }
+      } catch (error) {
+        console.error("Failed to fetch notifications", error)
+      }
+    }
+
+    fetchStats()
+    fetchAlerts()
+
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   const dismissAlert = async (id: number) => {
@@ -130,7 +176,7 @@ export default function Dashboard() {
     }
   }
 
-  if (loading) return <div className="p-8 text-center text-slate-500">Loading dashboard data...</div>
+  if (loading && !stats) return <div className="p-8 text-center text-slate-500">Loading dashboard data...</div>
   if (!stats) return <div className="p-8 text-center text-slate-500">Failed to load dashboard.</div>
 
   const getStatusColor = (statusName: string, index: number) => {

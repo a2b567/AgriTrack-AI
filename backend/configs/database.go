@@ -382,15 +382,9 @@ func InitDatabase() error {
 	}
 
 	if sqlDB, err := database.DB(); err == nil {
-		if os.Getenv("VERCEL") != "" {
-			sqlDB.SetMaxOpenConns(3)
-			sqlDB.SetMaxIdleConns(1)
-			sqlDB.SetConnMaxLifetime(1 * time.Minute)
-		} else {
-			sqlDB.SetMaxOpenConns(5)
-			sqlDB.SetMaxIdleConns(2)
-			sqlDB.SetConnMaxLifetime(5 * time.Minute)
-		}
+		sqlDB.SetMaxOpenConns(10)
+		sqlDB.SetMaxIdleConns(4)
+		sqlDB.SetConnMaxLifetime(5 * time.Minute)
 	}
 
 	shouldMigrate := !usingPostgres || os.Getenv("RUN_MIGRATIONS") == "true"

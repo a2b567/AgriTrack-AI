@@ -31,8 +31,21 @@ export interface Livestock {
 
 export default function LivestockPage() {
   const navigate = useNavigate()
-  const [animals, setAnimals] = useState<Livestock[]>([])
-  const [loading, setLoading] = useState(true)
+  const [animals, setAnimals] = useState<Livestock[]>(() => {
+    try {
+      const cached = sessionStorage.getItem("agritrack_livestock_cache")
+      return cached ? JSON.parse(cached) : []
+    } catch {
+      return []
+    }
+  })
+  const [loading, setLoading] = useState<boolean>(() => {
+    try {
+      return !sessionStorage.getItem("agritrack_livestock_cache")
+    } catch {
+      return true
+    }
+  })
   const [showAddModal, setShowAddModal] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("ALL")
@@ -74,7 +87,12 @@ export default function LivestockPage() {
   const fetchAnimals = async () => {
     try {
       const response = await api.get("/livestock/")
-      setAnimals(Array.isArray(response.data) ? response.data : [])
+      if (Array.isArray(response.data)) {
+        setAnimals(response.data)
+        try {
+          sessionStorage.setItem("agritrack_livestock_cache", JSON.stringify(response.data))
+        } catch {}
+      }
     } catch (error) {
       console.error("Failed to fetch livestock", error)
     } finally {
