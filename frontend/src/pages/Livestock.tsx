@@ -86,12 +86,21 @@ export default function LivestockPage() {
     if (animal.health_status === newStatus) return
     setStatusUpdatingId(animal.id)
     try {
-      await api.put(`/livestock/${animal.id}`, {
+      const payload: any = {
         ...animal,
         health_status: newStatus,
-      })
+      }
+      if (newStatus === "Pregnant") {
+        payload.breeding_status = "Pregnant"
+      } else if (newStatus === "For Breeding" || newStatus === "Barako") {
+        payload.breeding_status = newStatus
+      } else if (newStatus === "Nagpapasuso") {
+        payload.breeding_status = "Nagpapasuso"
+      }
+
+      await api.put(`/livestock/${animal.id}`, payload)
       setAnimals(prev =>
-        prev.map(a => (a.id === animal.id ? { ...a, health_status: newStatus } : a))
+        prev.map(a => (a.id === animal.id ? { ...a, health_status: newStatus, breeding_status: payload.breeding_status || a.breeding_status } : a))
       )
     } catch (error) {
       console.error("Failed to update animal status", error)
@@ -149,6 +158,7 @@ export default function LivestockPage() {
         birth_date: formData.birth_date ? new Date(formData.birth_date).toISOString() : null,
         weight: formData.weight ? parseFloat(formData.weight) : 0,
         health_status: formData.health_status,
+        breeding_status: formData.health_status === "Pregnant" ? "Pregnant" : formData.health_status === "For Breeding" ? "For Breeding" : "Open",
         image_url: formData.image_url,
       }
 

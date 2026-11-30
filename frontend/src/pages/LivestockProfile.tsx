@@ -151,6 +151,7 @@ export default function LivestockProfile() {
         birth_date: editFormData.birth_date ? new Date(editFormData.birth_date).toISOString() : null,
         weight: editFormData.weight ? parseFloat(editFormData.weight) : 0,
         health_status: editFormData.health_status,
+        breeding_status: editFormData.health_status === "Pregnant" ? "Pregnant" : editFormData.health_status === "For Breeding" ? "For Breeding" : "Open",
         image_url: editFormData.image_url,
       })
       setShowEditModal(false)
@@ -166,11 +167,20 @@ export default function LivestockProfile() {
     if (!animal || animal.health_status === newStatus) return
     setStatusUpdating(true)
     try {
-      await api.put(`/livestock/${id}`, {
+      const payload: any = {
         ...animal,
         health_status: newStatus,
-      })
-      setAnimal((prev: any) => ({ ...prev, health_status: newStatus }))
+      }
+      if (newStatus === "Pregnant") {
+        payload.breeding_status = "Pregnant"
+      } else if (newStatus === "For Breeding" || newStatus === "Barako") {
+        payload.breeding_status = newStatus
+      } else if (newStatus === "Nagpapasuso") {
+        payload.breeding_status = "Nagpapasuso"
+      }
+
+      await api.put(`/livestock/${id}`, payload)
+      setAnimal((prev: any) => ({ ...prev, health_status: newStatus, breeding_status: payload.breeding_status || prev.breeding_status }))
     } catch (error) {
       console.error("Failed to update status", error)
       alert("Hindi na-update ang status ng hayop.")

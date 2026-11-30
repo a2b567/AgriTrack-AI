@@ -133,7 +133,22 @@ export default function Dashboard() {
   if (loading) return <div className="p-8 text-center text-slate-500">Loading dashboard data...</div>
   if (!stats) return <div className="p-8 text-center text-slate-500">Failed to load dashboard.</div>
 
-  const COLORS = ['#10b981', '#f43f5e', '#f59e0b', '#3b82f6'];
+  const getStatusColor = (statusName: string, index: number) => {
+    const s = (statusName || "").toLowerCase()
+    if (s.includes("pregnant") || s.includes("buntis")) return "#a855f7" // Purple for pregnant
+    if (s.includes("healthy") || s.includes("malusog")) return "#10b981" // Emerald
+    if (s.includes("barako")) return "#f59e0b" // Amber
+    if (s.includes("for breeding") || s.includes("palahian")) return "#3b82f6" // Blue
+    if (s.includes("nagpapasuso") || s.includes("lactating")) return "#ec4899" // Pink
+    if (s.includes("bisiro")) return "#06b6d4" // Cyan
+    if (s.includes("pambenta")) return "#eab308" // Yellow
+    if (s.includes("sick") || s.includes("sakit")) return "#f43f5e" // Rose
+    if (s.includes("treatment") || s.includes("ginagamot")) return "#f97316" // Orange
+    if (s.includes("sold")) return "#6366f1" // Indigo
+    if (s.includes("deceased") || s.includes("dead")) return "#64748b" // Slate
+    const fallbackColors = ['#10b981', '#a855f7', '#f59e0b', '#3b82f6', '#f43f5e', '#ec4899', '#06b6d4']
+    return fallbackColors[index % fallbackColors.length]
+  }
 
   return (
     <div className="space-y-6 relative min-w-0">
@@ -232,70 +247,105 @@ export default function Dashboard() {
 
       <div ref={dashboardRef} className="min-w-0 space-y-6 overflow-hidden rounded-2xl border border-slate-200 bg-white/80 p-2 sm:p-3 shadow-[0_20px_50px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-900/90 dark:shadow-[0_20px_50px_rgba(2,6,23,0.45)]">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <Card className="border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_12px_30px_rgba(2,6,23,0.32)]">
+          <Card
+            onClick={() => navigate("/livestock")}
+            className="border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_12px_30px_rgba(2,6,23,0.32)] cursor-pointer hover:border-emerald-500/50 hover:shadow-lg hover:-translate-y-0.5 transition-all group"
+            title="I-click para pumunta sa Livestock Management"
+          >
             <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300">Total Livestock</p>
+                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">Total Livestock</p>
                   <h3 className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">{stats.total_livestock}</h3>
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Tingnan lahat →</span>
                 </div>
-                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white dark:bg-emerald-500/15 dark:text-emerald-300 transition-all">
                   <Tractor className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_12px_30px_rgba(2,6,23,0.32)]">
+          <Card
+            onClick={() => navigate("/vaccinations")}
+            className="border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_12px_30px_rgba(2,6,23,0.32)] cursor-pointer hover:border-blue-500/50 hover:shadow-lg hover:-translate-y-0.5 transition-all group"
+            title="I-click para sa Medical & Health Records"
+          >
             <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300">Total Health Records</p>
+                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">Total Health Records</p>
                   <h3 className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">{stats.total_vaccinations}</h3>
+                  <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">Gamot & Bakuna →</span>
                 </div>
-                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300">
+                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-blue-100 text-blue-600 group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-500/15 dark:text-blue-300 transition-all">
                   <Syringe className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="min-w-0 overflow-hidden border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-800/80 dark:shadow-[0_12px_30px_rgba(2,6,23,0.28)]">
+          <Card
+            onClick={() => navigate("/breeding")}
+            className="min-w-0 overflow-hidden border border-pink-200/80 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-pink-500/30 dark:bg-slate-800/80 dark:shadow-[0_12px_30px_rgba(2,6,23,0.28)] cursor-pointer hover:border-pink-500 hover:shadow-xl hover:-translate-y-0.5 transition-all group"
+            title="I-click para sa Breeding & Pregnancy Management"
+          >
             <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300">Active Pregnancies</p>
-                  <h3 className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">{stats.active_pregnancies}</h3>
+                  <p className="text-xs sm:text-sm font-medium text-pink-600 dark:text-pink-400 flex items-center gap-1 font-semibold">
+                    Active Pregnancies
+                    {stats.active_pregnancies > 0 && (
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-pink-500"></span>
+                      </span>
+                    )}
+                  </p>
+                  <h3 className="mt-2 text-2xl sm:text-3xl font-extrabold text-pink-600 dark:text-pink-300">{stats.active_pregnancies}</h3>
+                  <span className="text-[10px] text-pink-600 dark:text-pink-400 font-semibold group-hover:underline">
+                    {stats.active_pregnancies > 0 ? "Buntis: Tingnan sa Breeding →" : "Tingnan sa Breeding →"}
+                  </span>
                 </div>
-                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-pink-100 text-pink-600 dark:bg-pink-500/15 dark:text-pink-300">
-                  <Heart className="h-5 w-5 sm:h-6 sm:w-6" />
+                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-pink-100 text-pink-600 group-hover:bg-pink-600 group-hover:text-white dark:bg-pink-500/20 dark:text-pink-300 transition-all">
+                  <Heart className="h-5 w-5 sm:h-6 sm:w-6 fill-pink-500/30 group-hover:fill-white" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-800/80 dark:shadow-[0_12px_30px_rgba(2,6,23,0.28)]">
+          <Card
+            onClick={() => navigate("/feed")}
+            className="border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-800/80 dark:shadow-[0_12px_30px_rgba(2,6,23,0.28)] cursor-pointer hover:border-amber-500/50 hover:shadow-lg hover:-translate-y-0.5 transition-all group"
+            title="I-click para sa Feed Management"
+          >
             <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300">Total Feed Cost</p>
+                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">Total Feed Cost</p>
                   <h3 className="mt-2 text-xl sm:text-3xl font-bold text-slate-900 dark:text-white">₱{stats.total_feed_cost?.toFixed(2) || "0.00"}</h3>
+                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">Feed inventory →</span>
                 </div>
-                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-600 group-hover:bg-amber-600 group-hover:text-white dark:bg-amber-500/15 dark:text-amber-300 transition-all">
                   <Wheat className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-800/80 dark:shadow-[0_12px_30px_rgba(2,6,23,0.28)]">
+          <Card
+            onClick={() => navigate("/finance")}
+            className="border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-800/80 dark:shadow-[0_12px_30px_rgba(2,6,23,0.28)] cursor-pointer hover:border-rose-500/50 hover:shadow-lg hover:-translate-y-0.5 transition-all group"
+            title="I-click para sa Farm Finance"
+          >
             <CardContent className="p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300">All Costs (Expenses)</p>
+                  <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-300 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">All Costs (Expenses)</p>
                   <h3 className="mt-2 text-xl sm:text-3xl font-bold text-slate-900 dark:text-white">₱{stats.total_expenses?.toFixed(2) || "0.00"}</h3>
+                  <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium">Gastusin & Kita →</span>
                 </div>
-                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300">
+                <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-rose-100 text-rose-600 group-hover:bg-rose-600 group-hover:text-white dark:bg-rose-500/15 dark:text-rose-300 transition-all">
                   <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
               </div>
@@ -305,41 +355,64 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card className="min-w-0 overflow-hidden border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-800/80 dark:shadow-[0_12px_30px_rgba(2,6,23,0.28)]">
-            <CardHeader>
+            <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-slate-100">
                 <TrendingUp className="h-5 w-5 text-indigo-500 dark:text-indigo-400" />
                 Health Status Distribution
               </CardTitle>
             </CardHeader>
-            <CardContent className="h-[260px] px-2 sm:h-[300px] sm:px-6 flex items-center justify-center">
+            <CardContent className="px-2 sm:px-6">
               {stats.health_status_data?.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={stats.health_status_data}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      outerRadius={100}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {stats.health_status_data.map((_: any, index: number) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        border: '1px solid rgba(148, 163, 184, 0.4)',
-                        borderRadius: '12px',
-                        color: '#f8fafc',
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+                <div>
+                  <div className="h-[220px] sm:h-[240px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={stats.health_status_data}
+                          cx="50%"
+                          cy="50%"
+                          labelLine={false}
+                          outerRadius={90}
+                          innerRadius={45}
+                          paddingAngle={3}
+                          dataKey="value"
+                        >
+                          {stats.health_status_data.map((entry: any, index: number) => (
+                            <Cell key={`cell-${index}`} fill={getStatusColor(entry.name, index)} />
+                          ))}
+                        </Pie>
+                        <RechartsTooltip
+                          formatter={(value: any, name: any) => [`${value} hayop`, name]}
+                          contentStyle={{
+                            backgroundColor: '#0f172a',
+                            border: '1px solid rgba(148, 163, 184, 0.4)',
+                            borderRadius: '12px',
+                            color: '#f8fafc',
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  {/* Visual Status Legend */}
+                  <div className="mt-2 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2 justify-center">
+                    {stats.health_status_data.map((entry: any, index: number) => {
+                      const color = getStatusColor(entry.name, index)
+                      return (
+                        <div
+                          key={entry.name || index}
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                        >
+                          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                          <span className="text-slate-700 dark:text-slate-300">{entry.name || "Unknown"}:</span>
+                          <span className="text-slate-900 dark:text-white font-bold">{entry.value}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
               ) : (
-                <p className="text-slate-400 dark:text-slate-400">No health data available.</p>
+                <p className="text-slate-400 dark:text-slate-400 py-12 text-center">No health data available.</p>
               )}
             </CardContent>
           </Card>

@@ -303,13 +303,42 @@ export default function Breeding() {
   // Update Status
   const handleUpdateStatus = async (record: BreedingRecord, newStatus: string) => {
     try {
-      const payload = {
-        ...record,
-        pregnancy_status: newStatus,
-        actual_birth_date: newStatus === "Delivered" ? new Date().toISOString() : record.actual_birth_date,
+      if (record.id > 0) {
+        const payload = {
+          ...record,
+          pregnancy_status: newStatus,
+          actual_birth_date: newStatus === "Delivered" ? new Date().toISOString() : record.actual_birth_date,
+        }
+        await api.put(`/breeding/${record.id}`, payload)
+      } else {
+        const bDate = record.breeding_date || new Date().toISOString()
+        const dueDate = record.expected_birth_date || calculateDueDate(bDate, record.female?.species)
+        await api.post("/breeding/", {
+          female_animal_id: record.female_animal_id,
+          breeding_date: bDate,
+          expected_birth_date: dueDate,
+          pregnancy_status: newStatus,
+          actual_birth_date: newStatus === "Delivered" ? new Date().toISOString() : null,
+          notes: record.notes || "Naitalang Buntis mula sa Livestock list",
+        })
       }
-      await api.put(`/breeding/${record.id}`, payload)
-      fetchData()
+
+      // If Delivered, update animal's status in livestock table to Nagpapasuso
+      if (newStatus === "Delivered" && record.female) {
+        await api.put(`/livestock/${record.female_animal_id}`, {
+          ...record.female,
+          health_status: "Nagpapasuso",
+          breeding_status: "Nagpapasuso",
+        })
+      } else if (newStatus === "Failed" && record.female) {
+        await api.put(`/livestock/${record.female_animal_id}`, {
+          ...record.female,
+          health_status: "Healthy",
+          breeding_status: "Open",
+        })
+      }
+
+      await fetchData()
     } catch (error) {
       console.error("Failed to update status", error)
       alert("Error updating breeding status.")
@@ -320,17 +349,104 @@ export default function Breeding() {
   const handleDeleteRecord = async (id: number) => {
     if (!confirm("Are you sure you want to delete this breeding record?")) return
     try {
-      await api.delete(`/breeding/${id}`)
-      fetchData()
+      if (id > 0) {
+        await api.delete(`/breeding/${id}`)
+      }
+      await fetchData()
     } catch (error) {
       console.error("Failed to delete record", error)
       alert("Error deleting record.")
     }
   }
 
+  // Quick mark pregnant animal delivered
+  const handleQuickMarkDelivered = async (femaleAnimal: Livestock) => {
+    if (!confirm(`Kumpirmahin na nanganak na si ${femaleAnimal.animal_code || 'hayop'}? Ang kanyang status ay magiging "Nagpapasuso" (Lactating).`)) return
+    try {
+      const rec = records.find(
+        (r) =>
+          r.female_animal_id === femaleAnimal.id &&
+          !r.actual_birth_date &&
+          (r.pregnancy_status?.toLowerCase() === "confirmed" || r.pregnancy_status?.toLowerCase() === "pending")
+      )
+      if (rec && rec.id > 0) {
+        await api.put(`/breeding/${rec.id}`, {
+          ...rec,
+          pregnancy_status: "Delivered",
+          actual_birth_date: new Date().toISOString(),
+        })
+      } else {
+        const gestDays = getGestationDays(femaleAnimal.species)
+        const bDate = new Date(Date.now() - gestDays * 24 * 60 * 60 * 1000)
+        await api.post("/breeding/", {
+          female_animal_id: femaleAnimal.id,
+          breeding_date: bDate.toISOString(),
+          actual_birth_date: new Date().toISOString(),
+          pregnancy_status: "Delivered",
+          notes: "Nanganak na (Marked delivered)",
+        })
+      }
+      await api.put(`/livestock/${femaleAnimal.id}`, {
+        ...femaleAnimal,
+        health_status: "Nagpapasuso",
+        breeding_status: "Nagpapasuso",
+      })
+      await fetchData()
+    } catch (err) {
+      console.error("Failed to mark delivered", err)
+      alert("Hindi naitala ang panganganak. Pakisubukang muli.")
+    }
+  }
+
+  // List of pregnant animals from the livestock database
+  const pregnantAnimals = useMemo(() => {
+    return animals.filter((a) => {
+      const h = (a.health_status || "").toLowerCase()
+      const b = (a.breeding_status || "").toLowerCase()
+      return (
+        (h.includes("pregnant") || h.includes("buntis") || b.includes("pregnant") || b.includes("buntis")) &&
+        h !== "sold" &&
+        h !== "deceased" &&
+        h !== "dead"
+      )
+    })
+  }, [animals])
+
+  // Combined records: real breeding records + any pregnant animals not yet logged
+  const allRecords = useMemo(() => {
+    const list = [...records]
+    const activeFemaleIds = new Set(
+      records
+        .filter((r) => !r.actual_birth_date && (r.pregnancy_status === "Confirmed" || r.pregnancy_status === "Pending"))
+        .map((r) => r.female_animal_id)
+    )
+
+    pregnantAnimals.forEach((a) => {
+      if (!activeFemaleIds.has(a.id)) {
+        const gestDays = getGestationDays(a.species)
+        const bDate = new Date()
+        bDate.setDate(bDate.getDate() - 30)
+        const dueDate = new Date(bDate)
+        dueDate.setDate(dueDate.getDate() + gestDays)
+
+        list.unshift({
+          id: -a.id, // temporary negative id
+          female_animal_id: a.id,
+          female: a,
+          breeding_date: bDate.toISOString(),
+          expected_birth_date: dueDate.toISOString(),
+          pregnancy_status: "Confirmed",
+          notes: "Nakatala bilang Pregnant mula sa Livestock list",
+          created_at: new Date().toISOString(),
+        })
+      }
+    })
+    return list
+  }, [records, pregnantAnimals])
+
   // Filtered records
   const filteredRecords = useMemo(() => {
-    return records.filter((r) => {
+    return allRecords.filter((r) => {
       const matchesStatus =
         statusFilter === "all" ||
         r.pregnancy_status?.toLowerCase() === statusFilter.toLowerCase()
@@ -350,16 +466,27 @@ export default function Breeding() {
 
       return matchesStatus && matchesSearch
     })
-  }, [records, statusFilter, searchTerm])
+  }, [allRecords, statusFilter, searchTerm])
 
   // Summary Metrics
   const metrics = useMemo(() => {
-    const total = records.length
-    const confirmed = records.filter((r) => r.pregnancy_status?.toLowerCase() === "confirmed").length
+    const pregnantAnimalIds = new Set<number>()
+    records.forEach((r) => {
+      const st = r.pregnancy_status?.toLowerCase() || ""
+      if (st === "confirmed" || st === "pregnant") {
+        pregnantAnimalIds.add(r.female_animal_id)
+      }
+    })
+    pregnantAnimals.forEach((a) => {
+      pregnantAnimalIds.add(a.id)
+    })
+
+    const confirmed = pregnantAnimalIds.size
     const pending = records.filter((r) => r.pregnancy_status?.toLowerCase() === "pending").length
     const delivered = records.filter((r) => r.pregnancy_status?.toLowerCase() === "delivered").length
+    const total = Math.max(records.length, confirmed)
     return { total, confirmed, pending, delivered }
-  }, [records])
+  }, [records, pregnantAnimals])
 
   return (
     <div className="space-y-6 min-w-0">
@@ -436,7 +563,135 @@ export default function Breeding() {
         </Card>
       </div>
 
-      {/* Filter and Search Bar */}
+      {/* Active Pregnant Livestock Showcase */}
+      {pregnantAnimals.length > 0 && (
+        <Card className="border border-purple-300 dark:border-purple-800/60 bg-gradient-to-r from-purple-500/10 via-pink-500/5 to-transparent dark:from-purple-950/30 dark:via-pink-950/20 dark:to-transparent shadow-sm">
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center text-purple-600 dark:text-purple-300 shadow-sm">
+                  <Baby className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                    Kasalukuyang Buntis na mga Hayop
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-600 text-white shadow-sm">
+                      {pregnantAnimals.length} buntis
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Bantayan ang nutrisyon, kalusugan, at takdang araw ng panganganak.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {pregnantAnimals.map((animal) => {
+                const activeRec = records.find(
+                  (r) =>
+                    r.female_animal_id === animal.id &&
+                    !r.actual_birth_date &&
+                    (r.pregnancy_status?.toLowerCase() === "confirmed" || r.pregnancy_status?.toLowerCase() === "pending")
+                )
+                const gestDays = getGestationDays(animal.species)
+                const dueDate = activeRec?.expected_birth_date
+                  ? activeRec.expected_birth_date
+                  : (() => {
+                      const d = new Date()
+                      d.setDate(d.getDate() - 30 + gestDays)
+                      return d.toISOString()
+                    })()
+                const badge = getCountdownBadge(dueDate, "Confirmed")
+
+                return (
+                  <div
+                    key={animal.id}
+                    className="p-3.5 rounded-xl border border-purple-200/80 dark:border-purple-900/50 bg-white/90 dark:bg-slate-900/90 shadow-sm flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2.5">
+                          {animal.image_url ? (
+                            <img
+                              src={animal.image_url}
+                              alt={animal.animal_code}
+                              className="h-11 w-11 rounded-lg object-cover border border-purple-200 dark:border-purple-800 shrink-0"
+                            />
+                          ) : (
+                            <div className="h-11 w-11 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-xs shrink-0">
+                              ♀ {animal.animal_code?.slice(-3) || "F"}
+                            </div>
+                          )}
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-extrabold text-slate-900 dark:text-white">Tag: {animal.animal_code}</span>
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200">
+                                Buntis
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {animal.species} • {animal.breed || "Standard"}
+                            </p>
+                            {animal.weight ? (
+                              <p className="text-[11px] text-slate-400">
+                                Timbang: {animal.weight} kg
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 text-xs space-y-1.5 bg-purple-50/60 dark:bg-purple-950/30 p-2.5 rounded-lg border border-purple-100 dark:border-purple-900/30">
+                        <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                          <span>Gestation Period:</span>
+                          <span className="font-semibold">~{gestDays} araw ({animal.species})</span>
+                        </div>
+                        <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                          <span>Inaasahang manganak:</span>
+                          <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${badge.className}`}>
+                            {badge.text}
+                          </span>
+                        </div>
+                        {dueDate && (
+                          <div className="flex justify-between text-[11px] text-slate-400">
+                            <span>Petsa:</span>
+                            <span>{new Date(dueDate).toLocaleDateString()}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          resetForm()
+                          setSelectedFemaleId(animal.id.toString())
+                          setFemaleSearchQuery(animal.animal_code)
+                          setPregnancyStatus("Confirmed")
+                          setShowAddModal(true)
+                        }}
+                        className="text-xs h-7 px-2.5 border-purple-200 hover:bg-purple-50 text-purple-700 dark:border-purple-800 dark:text-purple-300 dark:hover:bg-purple-950/50"
+                      >
+                        {activeRec ? "I-edit detalye" : "+ Detalyadong Palahi"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleQuickMarkDelivered(animal)}
+                        className="text-xs h-7 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-sm"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Nanganak Na
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />

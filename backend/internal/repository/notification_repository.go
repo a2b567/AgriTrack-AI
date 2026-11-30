@@ -170,13 +170,16 @@ func (r *NotificationRepository) SyncAutomatedAlerts() error {
 	if err := r.db.Where("deleted_at IS NULL").Find(&livestocks).Error; err == nil {
 		for _, a := range livestocks {
 			statusLower := strings.ToLower(strings.TrimSpace(a.BreedingStatus))
-			switch statusLower {
-			case "for breeding", "ready for breeding":
+			healthLower := strings.ToLower(strings.TrimSpace(a.HealthStatus))
+
+			if strings.Contains(statusLower, "for breeding") || strings.Contains(healthLower, "for breeding") {
 				r.ensureNotification(
 					fmt.Sprintf("🐄 Ready for Breeding: %s (%s)", a.AnimalCode, a.Species),
 					fmt.Sprintf("Ang %s na si %s (%s, Kasarian: %s, Timbang: %.1f kg) ay nakatala bilang 'For Breeding'. Maaari nang i-schedule para sa pagpapalahi o artificial insemination.", a.Species, a.AnimalCode, a.Breed, a.Gender, a.Weight),
 				)
-			case "pregnant":
+			}
+
+			if strings.Contains(statusLower, "pregnant") || strings.Contains(healthLower, "pregnant") {
 				var bCount int64
 				r.db.Model(&domain.BreedingRecord{}).
 					Where("female_animal_id = ? AND deleted_at IS NULL AND actual_birth_date IS NULL", a.ID).
@@ -184,7 +187,7 @@ func (r *NotificationRepository) SyncAutomatedAlerts() error {
 				if bCount == 0 {
 					r.ensureNotification(
 						fmt.Sprintf("🤰 Buntis na Hayop: %s (%s)", a.AnimalCode, a.Species),
-						fmt.Sprintf("Nakatala si %s (%s) bilang Pregnant ngunit wala pang active breeding cycle record. I-log ito sa Breeding Cycles upang ma-compute ang takdang petsa ng panganganak.", a.AnimalCode, a.Species),
+						fmt.Sprintf("Nakatala si %s (%s) bilang Pregnant. Siguraduhing maayos ang nutrisyon, iwasan ang labis na stress, at i-log sa Breeding Cycles upang ma-monitor ang panganganak.", a.AnimalCode, a.Species),
 					)
 				}
 			}

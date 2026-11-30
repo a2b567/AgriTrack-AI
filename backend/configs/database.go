@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"backend/internal/domain"
+	"backend/internal/repository"
 	"backend/pkg/utils"
 
 	"github.com/glebarez/sqlite"
@@ -446,6 +447,9 @@ func InitDatabase() error {
 	}
 	if err := SeedDefaultMedicines(database); err != nil {
 		log.Printf("Warning: failed to seed default medicines: %v", err)
+	}
+	if err := repository.SyncPregnantLivestock(database); err != nil {
+		log.Printf("Warning: failed to sync pregnant livestock breeding cycles: %v", err)
 	}
 	log.Println("Database connection established and migrated successfully")
 	return nil
