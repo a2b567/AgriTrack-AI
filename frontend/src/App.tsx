@@ -30,6 +30,7 @@ function App() {
           <Route path="/livestock" element={<Livestock />} />
           <Route path="/livestock/:id" element={<LivestockProfile />} />
           <Route path="/medicines" element={<MedicineStock />} />
+          <Route path="/medicine-stock" element={<Navigate to="/medicines" replace />} />
           <Route path="/vaccinations" element={<Vaccinations />} />
           <Route path="/breeding" element={<Breeding />} />
           <Route path="/feed" element={<Feed />} />

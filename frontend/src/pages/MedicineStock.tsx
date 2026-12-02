@@ -90,8 +90,21 @@ const UNIT_OPTIONS = [
 ]
 
 export default function MedicineStock() {
-  const [medicines, setMedicines] = useState<MedicineItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const [medicines, setMedicines] = useState<MedicineItem[]>(() => {
+    try {
+      const cached = sessionStorage.getItem("agritrack_medicines_cache")
+      return cached ? JSON.parse(cached) : []
+    } catch {
+      return []
+    }
+  })
+  const [loading, setLoading] = useState<boolean>(() => {
+    try {
+      return !sessionStorage.getItem("agritrack_medicines_cache")
+    } catch {
+      return true
+    }
+  })
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("ALL")
   const [onlyLowStock, setOnlyLowStock] = useState(false)
@@ -126,9 +139,13 @@ export default function MedicineStock() {
 
   const fetchMedicines = async () => {
     try {
-      setLoading(true)
       const res = await api.get("/medicines/")
-      setMedicines(Array.isArray(res.data) ? res.data : [])
+      if (Array.isArray(res.data)) {
+        setMedicines(res.data)
+        try {
+          sessionStorage.setItem("agritrack_medicines_cache", JSON.stringify(res.data))
+        } catch {}
+      }
     } catch (err) {
       console.error("Failed to fetch medicines:", err)
     } finally {
@@ -414,7 +431,7 @@ export default function MedicineStock() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div className="space-y-6 w-full min-w-0 pb-12">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -553,8 +570,8 @@ export default function MedicineStock() {
       </div>
 
       {/* Main Inventory Card */}
-      <Card className="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <CardHeader className="py-4 border-b border-slate-200 dark:border-slate-800">
+      <Card className="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+        <CardHeader className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
             {/* Search Input */}
             <div className="relative flex-1 max-w-md">
@@ -596,7 +613,7 @@ export default function MedicineStock() {
           </div>
         </CardHeader>
 
-        <CardContent className="p-0">
+        <CardContent className="p-0 w-full min-w-0">
           {loading ? (
             <div className="text-center py-16 text-slate-400">
               <Loader2 className="h-8 w-8 animate-spin mx-auto text-emerald-500 mb-2" />
@@ -622,185 +639,299 @@ export default function MedicineStock() {
               )}
             </div>
           ) : (
-            <div className="relative overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
-                  <tr>
-                    <th className="px-5 py-3 font-semibold">Medicine / Supply</th>
-                    <th className="px-4 py-3 font-semibold">Type of Medicine</th>
-                    <th className="px-4 py-3 font-semibold">Stock Level</th>
-                    <th className="px-4 py-3 font-semibold">Dosage Rule</th>
-                    <th className="px-4 py-3 font-semibold">Expiry</th>
-                    <th className="px-4 py-3 font-semibold">Location</th>
-                    <th className="px-4 py-3 font-semibold text-center">Quick Adjust</th>
-                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredMedicines.map((item) => {
-                    const isLow = item.quantity <= item.min_stock
-                    const isZero = item.quantity <= 0
-                    const expInfo = formatExpiry(item.expiry_date)
+            <>
+              {/* Mobile / Small Tablet Card List (100% visible without horizontal scrolling) */}
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 md:hidden">
+                {filteredMedicines.map((item) => {
+                  const isLow = item.quantity <= item.min_stock
+                  const isZero = item.quantity <= 0
+                  const expInfo = formatExpiry(item.expiry_date)
+                  const rule = parseDosageRule(item.notes, item.dosage_amount, item.dosage_weight, item.dosage_unit)
 
-                    return (
-                      <tr
-                        key={item.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
-                      >
-                        <td className="px-5 py-4">
-                          <div className="flex items-start gap-3">
-                            <div className="mt-0.5 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30">
-                              <Pill className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <span className="font-bold text-slate-900 dark:text-white block leading-snug">
-                                {item.item_name}
-                              </span>
-                              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                {item.batch_number && (
-                                  <span className="font-mono">Lot: {item.batch_number}</span>
-                                )}
-                                {item.supplier && <span>• {item.supplier}</span>}
-                              </div>
-                              {item.notes && stripDosageTag(item.notes) && (
-                                <p className="text-[11px] text-slate-400 italic line-clamp-1 mt-0.5">
-                                  {stripDosageTag(item.notes)}
-                                </p>
-                              )}
+                  return (
+                    <div key={item.id} className="p-4 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="mt-0.5 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30 shrink-0">
+                            <Pill className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-slate-900 dark:text-white leading-snug break-words">
+                              {item.item_name}
+                            </h4>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {item.batch_number && <span className="font-mono">Lot: {item.batch_number}</span>}
+                              {item.supplier && <span>• {item.supplier}</span>}
                             </div>
                           </div>
-                        </td>
+                        </div>
 
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${getCategoryColor(
-                              item.category
-                            )}`}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenEditModal(item)}
+                            className="h-8 w-8 p-0 text-indigo-600 dark:text-indigo-400"
+                            title="Edit item"
                           >
-                            {item.category}
-                          </span>
-                        </td>
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(item.id, item.item_name)}
+                            className="h-8 w-8 p-0 text-rose-500"
+                            title="Delete item"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
 
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`text-base font-extrabold ${
-                                isZero
-                                  ? "text-rose-600 dark:text-rose-400"
-                                  : isLow
-                                  ? "text-amber-600 dark:text-amber-400"
-                                  : "text-slate-900 dark:text-white"
-                              }`}
-                            >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getCategoryColor(item.category)}`}>
+                          {item.category}
+                        </span>
+                        {rule && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
+                            <Scale className="h-3 w-3 text-indigo-500" />
+                            {rule.amount} {rule.unit} / {rule.weight} kg
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className={`text-lg font-extrabold ${isZero ? "text-rose-600 dark:text-rose-400" : isLow ? "text-amber-600 dark:text-amber-400" : "text-slate-900 dark:text-white"}`}>
                               {item.quantity}
                             </span>
-                            <span className="text-xs text-slate-500 dark:text-slate-400">
-                              {item.unit}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">
-                            Min: {item.min_stock} {item.unit}
+                            <span className="text-xs text-slate-500 dark:text-slate-400">{item.unit}</span>
                             {isZero ? (
-                              <span className="ml-1 text-rose-600 font-bold">(Out of stock)</span>
+                              <span className="text-[11px] text-rose-600 font-bold">(Out of stock)</span>
                             ) : isLow ? (
-                              <span className="ml-1 text-amber-600 font-bold">(Low)</span>
+                              <span className="text-[11px] text-amber-600 font-bold">(Low)</span>
                             ) : null}
                           </div>
-                        </td>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="h-3 w-3" /> {expInfo.text}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <Warehouse className="h-3 w-3" /> {item.location || "Clinic Storage"}
+                            </span>
+                          </div>
+                        </div>
 
-                        <td className="px-4 py-4 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                          {(() => {
-                            const rule = parseDosageRule(item.notes, item.dosage_amount, item.dosage_weight, item.dosage_unit)
-                            if (rule) {
-                              return (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
-                                  <Scale className="h-3.5 w-3.5 text-indigo-500" />
+                        <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0">
+                          <button
+                            onClick={() => handleQuickAdjust(item, -1)}
+                            disabled={item.quantity <= 0}
+                            className="p-1 rounded text-slate-600 hover:text-rose-600 disabled:opacity-40"
+                            title="Deduct 1"
+                          >
+                            <MinusCircle className="h-4 w-4" />
+                          </button>
+                          <span className="text-xs font-mono font-bold px-1.5 text-slate-700 dark:text-slate-200">
+                            {item.quantity}
+                          </span>
+                          <button
+                            onClick={() => handleQuickAdjust(item, 1)}
+                            className="p-1 rounded text-slate-600 hover:text-emerald-600"
+                            title="Add 1"
+                          >
+                            <PlusCircle className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Desktop Spacious Table (6 clean columns — fits 100% without clipping or scrolling) */}
+              <div className="hidden md:block w-full overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs uppercase border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Medicine / Supply</th>
+                      <th className="px-3 py-3 font-semibold">Type &amp; Dosage</th>
+                      <th className="px-3 py-3 font-semibold">Stock Level</th>
+                      <th className="px-3 py-3 font-semibold">Expiry &amp; Location</th>
+                      <th className="px-3 py-3 font-semibold text-center">Quick Adjust</th>
+                      <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredMedicines.map((item) => {
+                      const isLow = item.quantity <= item.min_stock
+                      const isZero = item.quantity <= 0
+                      const expInfo = formatExpiry(item.expiry_date)
+                      const rule = parseDosageRule(item.notes, item.dosage_amount, item.dosage_weight, item.dosage_unit)
+
+                      return (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          {/* Col 1: Medicine Name, Lot, Supplier & Notes */}
+                          <td className="px-4 py-3.5 min-w-[240px]">
+                            <div className="flex items-start gap-3">
+                              <div className="mt-0.5 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30 shrink-0">
+                                <Pill className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <span className="font-bold text-slate-900 dark:text-white block leading-snug break-words">
+                                  {item.item_name}
+                                </span>
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                  {item.batch_number && (
+                                    <span className="font-mono">Lot: {item.batch_number}</span>
+                                  )}
+                                  {item.supplier && <span>• {item.supplier}</span>}
+                                </div>
+                                {item.notes && stripDosageTag(item.notes) && (
+                                  <p className="text-[11px] text-slate-400 italic line-clamp-2 mt-0.5">
+                                    {stripDosageTag(item.notes)}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Col 2: Type of Medicine & Dosage Rule stacked cleanly */}
+                          <td className="px-3 py-3.5 align-middle">
+                            <div className="flex flex-col items-start gap-1.5">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${getCategoryColor(
+                                  item.category
+                                )}`}
+                              >
+                                {item.category}
+                              </span>
+                              {rule ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40 whitespace-nowrap">
+                                  <Scale className="h-3 w-3 text-indigo-500 shrink-0" />
                                   {rule.amount} {rule.unit} / {rule.weight} kg
                                 </span>
-                              )
-                            }
-                            return <span className="text-xs text-slate-400 italic">Not set</span>
-                          })()}
-                        </td>
+                              ) : (
+                                <span className="text-[11px] text-slate-400 italic pl-1">No dosage rule</span>
+                              )}
+                            </div>
+                          </td>
 
-                        <td className="px-4 py-4 whitespace-nowrap text-xs">
-                          <span
-                            className={`inline-flex items-center gap-1 font-medium ${
-                              expInfo.status === "expired"
-                                ? "text-rose-600 dark:text-rose-400 font-bold"
-                                : expInfo.status === "soon"
-                                ? "text-amber-600 dark:text-amber-400 font-bold"
-                                : "text-slate-600 dark:text-slate-400"
-                            }`}
-                          >
-                            <Calendar className="h-3.5 w-3.5" />
-                            {expInfo.text}
-                          </span>
-                        </td>
+                          {/* Col 3: Stock Level */}
+                          <td className="px-3 py-3.5 whitespace-nowrap align-middle">
+                            <div className="flex items-baseline gap-1.5">
+                              <span
+                                className={`text-base font-extrabold ${
+                                  isZero
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : isLow
+                                    ? "text-amber-600 dark:text-amber-400"
+                                    : "text-slate-900 dark:text-white"
+                                }`}
+                              >
+                                {item.quantity}
+                              </span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                {item.unit}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              Min: {item.min_stock}
+                              {isZero ? (
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 font-bold text-[10px]">
+                                  Out of stock
+                                </span>
+                              ) : isLow ? (
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 font-bold text-[10px]">
+                                  Low
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
 
-                        <td className="px-4 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
-                          <span className="inline-flex items-center gap-1">
-                            <Warehouse className="h-3.5 w-3.5 text-slate-400" />
-                            {item.location || "Clinic Storage"}
-                          </span>
-                        </td>
+                          {/* Col 4: Expiry & Location stacked cleanly */}
+                          <td className="px-3 py-3.5 align-middle">
+                            <div className="flex flex-col gap-1 text-xs">
+                              <span
+                                className={`inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${
+                                  expInfo.status === "expired"
+                                    ? "text-rose-600 dark:text-rose-400 font-bold"
+                                    : expInfo.status === "soon"
+                                    ? "text-amber-600 dark:text-amber-400 font-bold"
+                                    : "text-slate-600 dark:text-slate-300"
+                                }`}
+                              >
+                                <Calendar className="h-3.5 w-3.5 shrink-0" />
+                                {expInfo.text}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                <Warehouse className="h-3 w-3 shrink-0 text-slate-400" />
+                                {item.location || "Clinic Storage"}
+                              </span>
+                            </div>
+                          </td>
 
-                        {/* Quick Adjust Buttons */}
-                        <td className="px-4 py-4 whitespace-nowrap text-center">
-                          <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
-                            <button
-                              onClick={() => handleQuickAdjust(item, -1)}
-                              disabled={item.quantity <= 0}
-                              className="p-1 rounded text-slate-600 hover:text-rose-600 hover:bg-white dark:text-slate-300 dark:hover:text-rose-400 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
-                              title="Deduct 1"
-                              aria-label={`Deduct 1 ${item.unit} of ${item.item_name}`}
-                            >
-                              <MinusCircle className="h-4 w-4" />
-                            </button>
-                            <span className="text-xs font-mono font-bold px-1 text-slate-700 dark:text-slate-200">
-                              {item.quantity}
-                            </span>
-                            <button
-                              onClick={() => handleQuickAdjust(item, 1)}
-                              className="p-1 rounded text-slate-600 hover:text-emerald-600 hover:bg-white dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-700 transition-colors"
-                              title="Add 1"
-                              aria-label={`Add 1 ${item.unit} of ${item.item_name}`}
-                            >
-                              <PlusCircle className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </td>
+                          {/* Col 5: Quick Adjust Stepper */}
+                          <td className="px-3 py-3.5 whitespace-nowrap text-center align-middle">
+                            <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                              <button
+                                onClick={() => handleQuickAdjust(item, -1)}
+                                disabled={item.quantity <= 0}
+                                className="p-1 rounded text-slate-600 hover:text-rose-600 hover:bg-white dark:text-slate-300 dark:hover:text-rose-400 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
+                                title="Deduct 1"
+                                aria-label={`Deduct 1 ${item.unit} of ${item.item_name}`}
+                              >
+                                <MinusCircle className="h-4 w-4" />
+                              </button>
+                              <span className="text-xs font-mono font-bold px-1.5 min-w-[24px] text-center text-slate-700 dark:text-slate-200">
+                                {item.quantity}
+                              </span>
+                              <button
+                                onClick={() => handleQuickAdjust(item, 1)}
+                                className="p-1 rounded text-slate-600 hover:text-emerald-600 hover:bg-white dark:text-slate-300 dark:hover:text-emerald-400 dark:hover:bg-slate-700 transition-colors"
+                                title="Add 1"
+                                aria-label={`Add 1 ${item.unit} of ${item.item_name}`}
+                              >
+                                <PlusCircle className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
 
-                        <td className="px-4 py-4 whitespace-nowrap text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleOpenEditModal(item)}
-                              className="h-8 w-8 p-0 text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                              title="Edit item"
-                              aria-label={`Edit ${item.item_name}`}
-                            >
-                              <Edit2 className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDelete(item.id, item.item_name)}
-                              className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                              title="Delete item"
-                              aria-label={`Delete ${item.item_name}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          {/* Col 6: Actions */}
+                          <td className="px-4 py-3.5 whitespace-nowrap text-right align-middle">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleOpenEditModal(item)}
+                                className="h-8 w-8 p-0 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:text-indigo-300 dark:hover:bg-indigo-950/40"
+                                title="Edit item"
+                                aria-label={`Edit ${item.item_name}`}
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDelete(item.id, item.item_name)}
+                                className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                title="Delete item"
+                                aria-label={`Delete ${item.item_name}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
