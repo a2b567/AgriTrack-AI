@@ -327,7 +327,7 @@ export default function Scanner() {
   }
 
   return (
-    <div className="space-y-7 max-w-5xl mx-auto relative">
+    <div className="space-y-6 w-full min-w-0 pb-12 relative">
       <div className="pb-1">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white">RFID & Activity Scanner</h2>
         <p className="text-slate-600 dark:text-slate-400">Scan RFID tags or QR/Barcodes to log activities or view profiles.</p>

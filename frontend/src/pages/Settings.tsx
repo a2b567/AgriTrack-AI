@@ -208,7 +208,7 @@ export default function Settings() {
   ]
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-14 min-w-0 animate-in fade-in duration-200">
+    <div className="w-full space-y-6 pb-14 min-w-0 animate-in fade-in duration-200">
       {/* Top Banner Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>

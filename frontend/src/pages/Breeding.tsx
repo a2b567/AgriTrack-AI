@@ -775,209 +775,309 @@ export default function Breeding() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-xs uppercase text-slate-600 dark:text-slate-300">
-                  <tr>
-                    <th className="px-5 py-3.5 font-semibold">Female (Dam / Inahin)</th>
-                    <th className="px-5 py-3.5 font-semibold">Male (Sire / Barako)</th>
-                    <th className="px-5 py-3.5 font-semibold">Breeding Date</th>
-                    <th className="px-5 py-3.5 font-semibold">Expected Due Date</th>
-                    <th className="px-5 py-3.5 font-semibold">Status</th>
-                    <th className="px-5 py-3.5 font-semibold">Notes</th>
-                    <th className="px-5 py-3.5 font-semibold text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredRecords.map((rec) => {
-                    const badge = getCountdownBadge(rec.expected_birth_date, rec.pregnancy_status)
-                    const femaleAnimal = rec.female
-                    const maleAnimal = rec.male
-
-                    return (
-                      <tr
-                        key={rec.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
-                      >
-                        {/* Female Details */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-full overflow-hidden bg-pink-100 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800 flex items-center justify-center shrink-0">
-                              {femaleAnimal?.image_url ? (
-                                <img
-                                  src={femaleAnimal.image_url}
-                                  alt={femaleAnimal.animal_code}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <span className="text-xs font-bold text-pink-600 dark:text-pink-400">
-                                  ♀ {femaleAnimal?.animal_code?.slice(-3) || "F"}
-                                </span>
-                              )}
+            <>
+              {/* Mobile / Small Screen Card View */}
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 md:hidden">
+                {filteredRecords.map((rec) => {
+                  const badge = getCountdownBadge(rec.expected_birth_date, rec.pregnancy_status)
+                  const femaleAnimal = rec.female
+                  const maleAnimal = rec.male
+                  return (
+                    <div key={rec.id} className="p-4 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-11 w-11 rounded-full overflow-hidden bg-pink-100 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800 flex items-center justify-center shrink-0">
+                            {femaleAnimal?.image_url ? (
+                              <img src={femaleAnimal.image_url} alt={femaleAnimal.animal_code} className="h-full w-full object-cover" />
+                            ) : (
+                              <span className="text-xs font-bold text-pink-600 dark:text-pink-400">
+                                ♀ {femaleAnimal?.animal_code?.slice(-3) || "F"}
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                              <span>Tag: {femaleAnimal?.animal_code || `ID #${rec.female_animal_id}`}</span>
+                              <span className="text-[10px] font-semibold text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-900/30 px-1.5 py-0.5 rounded">
+                                Female
+                              </span>
                             </div>
-                            <div>
-                              <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                Tag: {femaleAnimal?.animal_code || `ID #${rec.female_animal_id}`}
-                                <span className="text-[11px] font-normal text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-900/30 px-1.5 py-0.5 rounded">
-                                  Female
-                                </span>
-                              </div>
-                              <div className="text-xs text-slate-500 dark:text-slate-400">
-                                {femaleAnimal ? `${femaleAnimal.species} • ${femaleAnimal.breed || "Standard"}` : "Female animal"}
-                              </div>
-                              {femaleAnimal?.birth_date && (
-                                <div className="text-[11px] text-slate-400">
-                                  Age: {calculateAge(femaleAnimal.birth_date)}
-                                </div>
-                              )}
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                              {femaleAnimal ? `${femaleAnimal.species} • ${femaleAnimal.breed || "Standard"}` : "Female animal"}
                             </div>
                           </div>
-                        </td>
+                        </div>
 
-                        {/* Male Details */}
-                        <td className="px-5 py-4">
-                          {maleAnimal ? (
+                        <button
+                          onClick={() => handleDeleteRecord(rec.id)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg shrink-0"
+                          title="Delete Record"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
+                        <div>
+                          <span className="text-[10px] uppercase text-slate-400 block font-semibold">Sire / Barako</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {maleAnimal ? `Tag: ${maleAnimal.animal_code}` : "AI / External Sire"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase text-slate-400 block font-semibold">Breeding Date</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {new Date(rec.breeding_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                          </span>
+                        </div>
+                        <div className="col-span-2 flex items-center justify-between pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+                          <span className="text-slate-500 dark:text-slate-400">
+                            Due: <strong className="text-slate-800 dark:text-slate-100">
+                              {rec.expected_birth_date
+                                ? new Date(rec.expected_birth_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                                : "—"}
+                            </strong>
+                          </span>
+                          <span className={`px-2 py-0.5 text-[11px] rounded-full border ${badge.className}`}>
+                            {badge.text}
+                          </span>
+                        </div>
+                      </div>
+
+                      {rec.notes && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 italic line-clamp-2">{rec.notes}</p>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
+                            rec.pregnancy_status === "Confirmed"
+                              ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300"
+                              : rec.pregnancy_status === "Delivered"
+                              ? "bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-500/20 dark:text-purple-300"
+                              : rec.pregnancy_status === "Failed"
+                              ? "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300"
+                              : "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300"
+                          }`}
+                        >
+                          {rec.pregnancy_status}
+                        </span>
+                        {rec.pregnancy_status === "Pending" && (
+                          <button
+                            onClick={() => handleUpdateStatus(rec, "Confirmed")}
+                            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 underline"
+                          >
+                            Confirm Pregnancy
+                          </button>
+                        )}
+                        {rec.pregnancy_status === "Confirmed" && (
+                          <button
+                            onClick={() => handleUpdateStatus(rec, "Delivered")}
+                            className="text-xs font-semibold text-purple-600 dark:text-purple-400 underline"
+                          >
+                            Mark as Delivered
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Desktop Spacious 6-Column Table (100% visible without clipping) */}
+              <div className="hidden md:block w-full overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-xs uppercase text-slate-600 dark:text-slate-300">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Female (Dam / Inahin)</th>
+                      <th className="px-4 py-3 font-semibold">Male (Sire / Barako)</th>
+                      <th className="px-4 py-3 font-semibold">Breeding &amp; Due Date</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 font-semibold">Notes</th>
+                      <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredRecords.map((rec) => {
+                      const badge = getCountdownBadge(rec.expected_birth_date, rec.pregnancy_status)
+                      const femaleAnimal = rec.female
+                      const maleAnimal = rec.male
+
+                      return (
+                        <tr
+                          key={rec.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          {/* Female Details */}
+                          <td className="px-4 py-3.5">
                             <div className="flex items-center gap-3">
-                              <div className="h-10 w-10 rounded-full overflow-hidden bg-blue-100 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center justify-center shrink-0">
-                                {maleAnimal.image_url ? (
+                              <div className="h-10 w-10 rounded-full overflow-hidden bg-pink-100 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800 flex items-center justify-center shrink-0">
+                                {femaleAnimal?.image_url ? (
                                   <img
-                                    src={maleAnimal.image_url}
-                                    alt={maleAnimal.animal_code}
+                                    src={femaleAnimal.image_url}
+                                    alt={femaleAnimal.animal_code}
                                     className="h-full w-full object-cover"
                                   />
                                 ) : (
-                                  <span className="text-xs font-bold text-blue-600 dark:text-blue-400">
-                                    ♂ {maleAnimal.animal_code.slice(-3)}
+                                  <span className="text-xs font-bold text-pink-600 dark:text-pink-400">
+                                    ♀ {femaleAnimal?.animal_code?.slice(-3) || "F"}
                                   </span>
                                 )}
                               </div>
-                              <div>
-                                <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                  Tag: {maleAnimal.animal_code}
-                                  <span className="text-[11px] font-normal text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-1.5 py-0.5 rounded">
-                                    Sire
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                  Tag: {femaleAnimal?.animal_code || `ID #${rec.female_animal_id}`}
+                                  <span className="text-[10px] font-semibold text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-900/30 px-1.5 py-0.5 rounded">
+                                    Female
                                   </span>
                                 </div>
                                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                                  {maleAnimal.species} • {maleAnimal.breed || "Barako"}
+                                  {femaleAnimal ? `${femaleAnimal.species} • ${femaleAnimal.breed || "Standard"}` : "Female animal"}
                                 </div>
-                                {maleAnimal.weight ? (
+                                {femaleAnimal?.birth_date && (
                                   <div className="text-[11px] text-slate-400">
-                                    {maleAnimal.weight} kg
+                                    Age: {calculateAge(femaleAnimal.birth_date)}
                                   </div>
-                                ) : null}
+                                )}
                               </div>
                             </div>
-                          ) : (
-                            <div className="text-xs">
-                              <span className="font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 px-2 py-1 rounded border border-purple-200 dark:border-purple-800 inline-block mb-1">
-                                Artificial Insemination (AI) / External
-                              </span>
-                              <div className="text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
-                                {rec.notes?.includes("[AI") ? rec.notes.split("—")[0] : "External Sire"}
+                          </td>
+
+                          {/* Male Details */}
+                          <td className="px-4 py-3.5">
+                            {maleAnimal ? (
+                              <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-full overflow-hidden bg-blue-100 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center justify-center shrink-0">
+                                  {maleAnimal.image_url ? (
+                                    <img
+                                      src={maleAnimal.image_url}
+                                      alt={maleAnimal.animal_code}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <span className="text-xs font-bold text-blue-600 dark:text-blue-400">
+                                      ♂ {maleAnimal.animal_code.slice(-3)}
+                                    </span>
+                                  )}
+                                </div>
+                                <div>
+                                  <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    Tag: {maleAnimal.animal_code}
+                                    <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-1.5 py-0.5 rounded">
+                                      Sire
+                                    </span>
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                                    {maleAnimal.species} • {maleAnimal.breed || "Barako"}
+                                  </div>
+                                </div>
                               </div>
+                            ) : (
+                              <div className="text-xs">
+                                <span className="font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800 inline-block mb-1">
+                                  AI / External Sire
+                                </span>
+                                <div className="text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+                                  {rec.notes?.includes("[AI") ? rec.notes.split("—")[0] : "External / Auto-synced"}
+                                </div>
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Breeding Date & Expected Due Date stacked cleanly */}
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                              <Calendar className="h-3 w-3 text-slate-400" />
+                              Bred: {new Date(rec.breeding_date).toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })}
                             </div>
-                          )}
-                        </td>
-
-                        {/* Breeding Date */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <div className="font-medium text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                            {new Date(rec.breeding_date).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
-                          </div>
-                        </td>
-
-                        {/* Expected Due Date */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          {rec.expected_birth_date ? (
-                            <div>
-                              <div className="font-semibold text-slate-800 dark:text-slate-100">
-                                {new Date(rec.expected_birth_date).toLocaleDateString("en-US", {
-                                  month: "short",
-                                  day: "numeric",
-                                  year: "numeric",
-                                })}
+                            {rec.expected_birth_date ? (
+                              <div className="mt-1 flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                                  Due: {new Date(rec.expected_birth_date).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  })}
+                                </span>
+                                <span
+                                  className={`inline-block px-2 py-0.5 text-[10px] rounded-full border ${badge.className}`}
+                                >
+                                  {badge.text}
+                                </span>
                               </div>
+                            ) : (
+                              <span className="text-xs text-slate-400">Due: —</span>
+                            )}
+                          </td>
+
+                          {/* Status */}
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <div className="space-y-1">
                               <span
-                                className={`inline-block mt-1 px-2 py-0.5 text-[11px] rounded-full border ${badge.className}`}
+                                className={`inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
+                                  rec.pregnancy_status === "Confirmed"
+                                    ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300"
+                                    : rec.pregnancy_status === "Delivered"
+                                    ? "bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-500/20 dark:text-purple-300"
+                                    : rec.pregnancy_status === "Failed"
+                                    ? "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300"
+                                    : "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300"
+                                }`}
                               >
-                                {badge.text}
+                                {rec.pregnancy_status}
                               </span>
+
+                              {rec.pregnancy_status === "Pending" && (
+                                <div>
+                                  <button
+                                    onClick={() => handleUpdateStatus(rec, "Confirmed")}
+                                    className="text-[11px] text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 underline font-medium block"
+                                  >
+                                    Confirm Pregnancy
+                                  </button>
+                                </div>
+                              )}
+                              {rec.pregnancy_status === "Confirmed" && (
+                                <div>
+                                  <button
+                                    onClick={() => handleUpdateStatus(rec, "Delivered")}
+                                    className="text-[11px] text-purple-600 hover:text-purple-700 dark:text-purple-400 underline font-medium block"
+                                  >
+                                    Mark as Delivered
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          ) : (
-                            <span className="text-xs text-slate-400">—</span>
-                          )}
-                        </td>
+                          </td>
 
-                        {/* Status */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <div className="space-y-1">
-                            <span
-                              className={`inline-block px-2.5 py-1 text-xs font-semibold rounded-full border ${
-                                rec.pregnancy_status === "Confirmed"
-                                  ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300"
-                                  : rec.pregnancy_status === "Delivered"
-                                  ? "bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-500/20 dark:text-purple-300"
-                                  : rec.pregnancy_status === "Failed"
-                                  ? "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300"
-                                  : "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300"
-                              }`}
+                          {/* Notes */}
+                          <td className="px-4 py-3.5 max-w-[220px] text-xs text-slate-600 dark:text-slate-300">
+                            <div className="line-clamp-2" title={rec.notes}>
+                              {rec.notes || <span className="text-slate-400 italic">None</span>}
+                            </div>
+                          </td>
+
+                          {/* Actions */}
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => handleDeleteRecord(rec.id)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                              title="Delete Record"
                             >
-                              {rec.pregnancy_status}
-                            </span>
-
-                            {/* Quick status change buttons */}
-                            {rec.pregnancy_status === "Pending" && (
-                              <div>
-                                <button
-                                  onClick={() => handleUpdateStatus(rec, "Confirmed")}
-                                  className="text-[11px] text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 underline font-medium block"
-                                >
-                                  Confirm Pregnancy
-                                </button>
-                              </div>
-                            )}
-                            {rec.pregnancy_status === "Confirmed" && (
-                              <div>
-                                <button
-                                  onClick={() => handleUpdateStatus(rec, "Delivered")}
-                                  className="text-[11px] text-purple-600 hover:text-purple-700 dark:text-purple-400 underline font-medium block"
-                                >
-                                  Mark as Delivered
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Notes */}
-                        <td className="px-5 py-4 max-w-xs text-xs text-slate-600 dark:text-slate-300">
-                          <div className="line-clamp-2" title={rec.notes}>
-                            {rec.notes || <span className="text-slate-400 italic">None</span>}
-                          </div>
-                        </td>
-
-                        {/* Actions */}
-                        <td className="px-5 py-4 text-right whitespace-nowrap">
-                          <button
-                            onClick={() => handleDeleteRecord(rec.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                            title="Delete Record"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

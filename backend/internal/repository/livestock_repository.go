@@ -78,14 +78,15 @@ func (r *livestockRepository) Update(livestock *domain.Livestock) error {
 		} else {
 			statusLower := strings.ToLower(livestock.HealthStatus)
 			now := time.Now()
-			if statusLower == "sold" || statusLower == "deceased" || statusLower == "dead" || statusLower == "namatay" {
+			switch statusLower {
+			case "sold", "deceased", "dead", "namatay":
 				r.db.Model(&domain.BreedingRecord{}).
 					Where("female_animal_id = ? AND deleted_at IS NULL AND actual_birth_date IS NULL", livestock.ID).
 					Updates(map[string]interface{}{
 						"pregnancy_status": "Failed",
 						"updated_at":       now,
 					})
-			} else if statusLower == "nagpapasuso" {
+			case "nagpapasuso":
 				r.db.Model(&domain.BreedingRecord{}).
 					Where("female_animal_id = ? AND deleted_at IS NULL AND actual_birth_date IS NULL AND LOWER(pregnancy_status) IN ('confirmed', 'pregnant')", livestock.ID).
 					Updates(map[string]interface{}{

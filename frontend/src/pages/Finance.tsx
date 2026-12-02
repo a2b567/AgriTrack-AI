@@ -959,52 +959,35 @@ export default function Finance() {
                 </p>
               </div>
             ) : (
-              <div className="relative overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-slate-600 dark:text-slate-300 uppercase bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800">
-                    <tr>
-                      <th className="px-5 py-3 font-semibold">Date</th>
-                      <th className="px-4 py-3 font-semibold">Type</th>
-                      <th className="px-4 py-3 font-semibold">Category</th>
-                      <th className="px-4 py-3 font-semibold">Description / Breakdown</th>
-                      <th className="px-5 py-3 text-right font-semibold">Amount (₱)</th>
-                      <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {filteredOverviewRecords.map((rec) => (
-                      <tr
-                        key={rec.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
-                      >
-                        <td className="px-5 py-3.5 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
-                          {new Date(rec.date).toLocaleDateString()}
-                        </td>
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                              rec.type === "Income"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
-                            }`}
-                          >
-                            {rec.type === "Income" ? "Sales / Income" : "Expense"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getCategoryBadgeStyle(
-                              rec
-                            )}`}
-                          >
-                            {rec.category || "General"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300 max-w-md">
-                          {rec.description || "—"}
-                        </td>
-                        <td
-                          className={`px-5 py-3.5 text-right whitespace-nowrap font-extrabold ${
+              <>
+                {/* Mobile Card List */}
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 md:hidden">
+                  {filteredOverviewRecords.map((rec) => (
+                    <div key={rec.id} className="p-4 space-y-2 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                rec.type === "Income"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                  : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                              }`}
+                            >
+                              {rec.type === "Income" ? "Sales / Income" : "Expense"}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getCategoryBadgeStyle(rec)}`}
+                            >
+                              {rec.category || "General"}
+                            </span>
+                          </div>
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1.5 break-words">
+                            {rec.description || "—"}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-base font-extrabold shrink-0 ${
                             rec.type === "Income"
                               ? "text-emerald-600 dark:text-emerald-400"
                               : "text-rose-600 dark:text-rose-400"
@@ -1012,34 +995,106 @@ export default function Finance() {
                         >
                           {rec.type === "Income" ? "+" : "-"}
                           {formatPHP(rec.amount)}
-                        </td>
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => openEditModal(rec)}
-                              className="h-8 w-8 p-0 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
-                              title="Edit record"
-                            >
-                              <Edit2 className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDeleteRecord(rec)}
-                              className="h-8 w-8 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                              title="Delete record"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
+                        <span>{new Date(rec.date).toLocaleDateString()}</span>
+                        <div className="flex items-center gap-1">
+                          <Button variant="ghost" size="sm" onClick={() => openEditModal(rec)} className="h-7 w-7 p-0 text-indigo-600 dark:text-indigo-400">
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleDeleteRecord(rec)} className="h-7 w-7 p-0 text-rose-500">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block w-full overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="text-xs text-slate-600 dark:text-slate-300 uppercase bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">Date</th>
+                        <th className="px-3 py-3 font-semibold">Type</th>
+                        <th className="px-3 py-3 font-semibold">Category</th>
+                        <th className="px-4 py-3 font-semibold">Description / Breakdown</th>
+                        <th className="px-4 py-3 text-right font-semibold">Amount (₱)</th>
+                        <th className="px-4 py-3 text-right font-semibold">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {filteredOverviewRecords.map((rec) => (
+                        <tr
+                          key={rec.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          <td className="px-4 py-3.5 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
+                            {new Date(rec.date).toLocaleDateString()}
+                          </td>
+                          <td className="px-3 py-3.5 whitespace-nowrap">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                rec.type === "Income"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                  : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                              }`}
+                            >
+                              {rec.type === "Income" ? "Sales / Income" : "Expense"}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getCategoryBadgeStyle(
+                                rec
+                              )}`}
+                            >
+                              {rec.category || "General"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300 break-words">
+                            {rec.description || "—"}
+                          </td>
+                          <td
+                            className={`px-4 py-3.5 text-right whitespace-nowrap font-extrabold ${
+                              rec.type === "Income"
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {rec.type === "Income" ? "+" : "-"}
+                            {formatPHP(rec.amount)}
+                          </td>
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEditModal(rec)}
+                                className="h-8 w-8 p-0 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+                                title="Edit record"
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDeleteRecord(rec)}
+                                className="h-8 w-8 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                title="Delete record"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

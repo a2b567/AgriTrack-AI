@@ -232,7 +232,7 @@ export default function LivestockProfile() {
   }))
 
   return (
-    <div className="space-y-6 relative">
+    <div className="space-y-6 w-full min-w-0 pb-12 relative">
       <div className="flex items-center gap-4">
         <Button variant="outline" size="icon" onClick={() => navigate("/livestock")}>
           <ArrowLeft className="h-4 w-4" />
@@ -320,8 +320,8 @@ export default function LivestockProfile() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="col-span-2 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6 min-w-0">
           {/* General Information */}
           <Card className="shadow-sm border-none dark:bg-slate-800">
             <CardHeader className="flex flex-row items-center justify-between pb-2">

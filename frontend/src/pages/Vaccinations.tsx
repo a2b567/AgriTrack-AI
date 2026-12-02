@@ -978,143 +978,222 @@ export default function Vaccinations() {
               )}
             </div>
           ) : (
-            <div className="relative overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
-                  <tr>
-                    <th className="px-5 py-3 font-semibold">Animal</th>
-                    <th className="px-5 py-3 font-semibold">Treatment / Medicine</th>
-                    <th className="px-4 py-3 font-semibold">Type of Medicine</th>
-                    <th className="px-4 py-3 font-semibold">Dose Given</th>
-                    <th className="px-4 py-3 font-semibold">Timestamp Given (Petsa at Oras)</th>
-                    <th className="px-4 py-3 font-semibold">Next Due Date</th>
-                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredRecords.map((v) => {
-                    const ts = formatTimestamp(v.date_given)
-                    return (
-                      <tr
-                        key={v.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
-                      >
-                        {/* Animal Info */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <div className="flex items-center gap-3">
-                            {v.animal?.image_url ? (
-                              <img
-                                src={v.animal.image_url}
-                                alt={v.animal.animal_code}
-                                className="h-10 w-10 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
-                              />
-                            ) : (
-                              <div className="h-10 w-10 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
-                                <Tractor className="h-5 w-5" />
-                              </div>
-                            )}
-                            <div>
-                              <span className="font-bold text-slate-900 dark:text-white block">
-                                {v.animal?.animal_code ? `Code: ${v.animal.animal_code}` : `Animal #${v.animal_id}`}
-                              </span>
-                              <div className="text-xs text-slate-500 dark:text-slate-400">
-                                {v.animal?.species || "Livestock"} {v.animal?.breed ? `• ${v.animal.breed}` : ""}
-                              </div>
-                              {v.animal?.rfid_number && (
-                                <span className="text-[11px] font-mono text-slate-400">
-                                  RFID: {v.animal.rfid_number}
-                                </span>
-                              )}
+            <>
+              {/* Mobile / Small Screen Card View */}
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 md:hidden">
+                {filteredRecords.map((v) => {
+                  const ts = formatTimestamp(v.date_given)
+                  return (
+                    <div key={v.id} className="p-4 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {v.animal?.image_url ? (
+                            <img
+                              src={v.animal.image_url}
+                              alt={v.animal.animal_code}
+                              className="h-11 w-11 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                            />
+                          ) : (
+                            <div className="h-11 w-11 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                              <Tractor className="h-5 w-5" />
                             </div>
+                          )}
+                          <div className="min-w-0">
+                            <span className="font-extrabold text-slate-900 dark:text-white block">
+                              {v.animal?.animal_code ? `Tag: ${v.animal.animal_code}` : `Animal #${v.animal_id}`}
+                            </span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              {v.animal?.species || "Livestock"} {v.animal?.breed ? `• ${v.animal.breed}` : ""}
+                            </span>
                           </div>
-                        </td>
+                        </div>
 
-                        {/* Medicine Info */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-start gap-2">
-                            <Pill className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                            <div>
-                              <span className="font-bold text-slate-900 dark:text-white block">
-                                {v.vaccine_name}
-                              </span>
-                              {v.notes && (
-                                <p className="text-xs text-slate-500 dark:text-slate-400 italic line-clamp-1 mt-0.5">
-                                  {v.notes}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </td>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenEditModal(v)}
+                            className="h-8 w-8 p-0 text-indigo-600 dark:text-indigo-400"
+                            title="Edit record"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(v.id)}
+                            className="h-8 w-8 p-0 text-rose-500"
+                            title="Delete record"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
 
-                        {/* Category Badge */}
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
+                      <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-bold text-sm text-slate-900 dark:text-white break-words">
+                            {v.vaccine_name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40 shrink-0">
                             {v.vaccine_type || "General"}
                           </span>
-                        </td>
-
-                        {/* Dose */}
-                        <td className="px-4 py-4 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
-                          {v.dose || 1} {v.dose_unit || "unit"}
-                        </td>
-
-                        {/* Exact Timestamp Given */}
-                        <td className="px-4 py-4 whitespace-nowrap">
-                          <div className="space-y-0.5">
-                            <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
-                              <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                              {ts.date}
-                            </div>
-                            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono flex items-center gap-1.5">
-                              <Clock className="h-3 w-3" />
-                              {ts.time}
-                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                          <span>Dose: <strong>{v.dose || 1} {v.dose_unit || "unit"}</strong></span>
+                          <span>•</span>
+                          <span>Given: <strong>{ts.full}</strong></span>
+                        </div>
+                        {v.next_due_date && (
+                          <div className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                            Next Due: {formatTimestamp(v.next_due_date).date}
                           </div>
-                        </td>
+                        )}
+                        {v.notes && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 italic line-clamp-2">{v.notes}</p>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
 
-                        {/* Next Due Date */}
-                        <td className="px-4 py-4 whitespace-nowrap text-xs">
-                          {v.next_due_date ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                              <Calendar className="h-3.5 w-3.5" />
-                              {formatTimestamp(v.next_due_date).date}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 italic">None</span>
-                          )}
-                        </td>
+              {/* Desktop Spacious 6-Column Table (100% visible without clipping) */}
+              <div className="hidden md:block w-full overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs uppercase border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Animal</th>
+                      <th className="px-4 py-3 font-semibold">Treatment / Medicine &amp; Type</th>
+                      <th className="px-3 py-3 font-semibold">Dose Given</th>
+                      <th className="px-3 py-3 font-semibold">Given (Petsa at Oras)</th>
+                      <th className="px-3 py-3 font-semibold">Next Due</th>
+                      <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredRecords.map((v) => {
+                      const ts = formatTimestamp(v.date_given)
+                      return (
+                        <tr
+                          key={v.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          {/* Animal Info */}
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <div className="flex items-center gap-3">
+                              {v.animal?.image_url ? (
+                                <img
+                                  src={v.animal.image_url}
+                                  alt={v.animal.animal_code}
+                                  className="h-10 w-10 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                                />
+                              ) : (
+                                <div className="h-10 w-10 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
+                                  <Tractor className="h-5 w-5" />
+                                </div>
+                              )}
+                              <div>
+                                <span className="font-bold text-slate-900 dark:text-white block">
+                                  {v.animal?.animal_code ? `Tag: ${v.animal.animal_code}` : `Animal #${v.animal_id}`}
+                                </span>
+                                <div className="text-xs text-slate-500 dark:text-slate-400">
+                                  {v.animal?.species || "Livestock"} {v.animal?.breed ? `• ${v.animal.breed}` : ""}
+                                </div>
+                                {v.animal?.rfid_number && (
+                                  <span className="text-[11px] font-mono text-slate-400">
+                                    RFID: {v.animal.rfid_number}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
 
-                        {/* Actions: Edit & Delete */}
-                        <td className="px-4 py-4 whitespace-nowrap text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleOpenEditModal(v)}
-                              className="h-8 w-8 p-0 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:text-indigo-300 dark:hover:bg-indigo-950/40"
-                              title="Edit record"
-                              aria-label="Edit record"
-                            >
-                              <Edit2 className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDelete(v.id)}
-                              className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                              title="Delete record"
-                              aria-label="Delete record"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          {/* Medicine Info & Type Badge combined cleanly */}
+                          <td className="px-4 py-3.5 min-w-[220px]">
+                            <div className="flex items-start gap-2.5">
+                              <Pill className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                              <div className="min-w-0">
+                                <span className="font-bold text-slate-900 dark:text-white block leading-snug break-words">
+                                  {v.vaccine_name}
+                                </span>
+                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
+                                    {v.vaccine_type || "General"}
+                                  </span>
+                                </div>
+                                {v.notes && (
+                                  <p className="text-xs text-slate-500 dark:text-slate-400 italic line-clamp-2 mt-1">
+                                    {v.notes}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Dose */}
+                          <td className="px-3 py-3.5 whitespace-nowrap font-bold text-slate-800 dark:text-slate-200">
+                            {v.dose || 1} <span className="font-normal text-xs text-slate-500 dark:text-slate-400">{v.dose_unit || "unit"}</span>
+                          </td>
+
+                          {/* Exact Timestamp Given */}
+                          <td className="px-3 py-3.5 whitespace-nowrap">
+                            <div className="space-y-0.5">
+                              <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
+                                <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                                {ts.date}
+                              </div>
+                              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono flex items-center gap-1.5">
+                                <Clock className="h-3 w-3" />
+                                {ts.time}
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Next Due Date */}
+                          <td className="px-3 py-3.5 whitespace-nowrap text-xs">
+                            {v.next_due_date ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                <Calendar className="h-3.5 w-3.5" />
+                                {formatTimestamp(v.next_due_date).date}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 italic">None</span>
+                            )}
+                          </td>
+
+                          {/* Actions: Edit & Delete */}
+                          <td className="px-4 py-3.5 whitespace-nowrap text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleOpenEditModal(v)}
+                                className="h-8 w-8 p-0 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:text-indigo-300 dark:hover:bg-indigo-950/40"
+                                title="Edit record"
+                                aria-label="Edit record"
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDelete(v.id)}
+                                className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                title="Delete record"
+                                aria-label="Delete record"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

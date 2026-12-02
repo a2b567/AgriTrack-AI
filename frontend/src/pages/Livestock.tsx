@@ -259,11 +259,11 @@ export default function LivestockPage() {
   })
 
   return (
-    <div className="space-y-6 relative">
+    <div className="space-y-6 w-full min-w-0 pb-12 relative">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Livestock Management</h2>
-          <p className="text-slate-600 dark:text-slate-400">Track and manage animals, weights, ages, and health status.</p>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100">Livestock Management</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400">Track and manage animals, weights, ages, and health status.</p>
         </div>
         <div className="flex gap-3 w-full sm:w-auto">
           <Button variant="outline" onClick={exportToCSV} className="flex-1 sm:flex-none border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
@@ -275,8 +275,8 @@ export default function LivestockPage() {
         </div>
       </div>
 
-      <Card className="border border-slate-200 bg-white/90 shadow-[0_20px_40px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-900/80 dark:shadow-[0_20px_40px_rgba(2,6,23,0.28)]">
-        <CardHeader className="py-4">
+      <Card className="border border-slate-200 bg-white/90 shadow-[0_20px_40px_rgba(15,23,42,0.08)] dark:border-slate-700/80 dark:bg-slate-900/80 dark:shadow-[0_20px_40px_rgba(2,6,23,0.28)] overflow-hidden">
+        <CardHeader className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
@@ -310,141 +310,237 @@ export default function LivestockPage() {
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="p-0 w-full min-w-0">
           {loading ? (
-            <p className="text-center py-8 text-slate-400">Loading animals...</p>
+            <p className="text-center py-12 text-slate-400">Loading animals...</p>
           ) : filteredAnimals.length === 0 ? (
-            <div className="text-center py-12 border-2 border-dashed border-slate-700 rounded-lg bg-slate-950/30">
-              <h3 className="text-lg font-medium text-slate-100">
+            <div className="m-5 text-center py-12 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-950/30">
+              <h3 className="text-lg font-medium text-slate-800 dark:text-slate-100">
                 {animals.length === 0 ? "No animals found" : "No matching animals"}
               </h3>
-              <p className="text-slate-400 mt-1">
+              <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">
                 {animals.length === 0 ? "Get started by creating a new animal record." : "Try adjusting your search query or status filter."}
               </p>
               {animals.length === 0 && (
-                <Button onClick={() => setShowAddModal(true)} className="mt-4 bg-emerald-600 hover:bg-emerald-500">
+                <Button onClick={() => setShowAddModal(true)} className="mt-4 bg-emerald-600 hover:bg-emerald-500 text-white">
                   <Plus className="mr-2 h-4 w-4" /> Add Animal
                 </Button>
               )}
             </div>
           ) : (
-            <div className="relative overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900/80">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase border-b border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Animal</th>
-                    <th className="px-4 py-3 font-semibold">Species & Breed</th>
-                    <th className="px-4 py-3 font-semibold">Gender</th>
-                    <th className="px-4 py-3 font-semibold">Age (DOB)</th>
-                    <th className="px-4 py-3 font-semibold">Weight</th>
-                    <th className="px-4 py-3 font-semibold">RFID Tag</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 text-right font-semibold">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white dark:bg-slate-900/80 divide-y divide-slate-200 dark:divide-slate-800">
-                  {filteredAnimals.map((animal) => (
-                    <tr key={animal.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors">
-                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
-                        <div className="flex items-center gap-3">
-                          {animal.image_url ? (
-                            <img
-                              src={animal.image_url}
-                              alt={animal.animal_code}
-                              className="h-10 w-10 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
-                            />
-                          ) : (
-                            <div className="h-10 w-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0 border border-emerald-300/40">
-                              <Tractor className="h-5 w-5" />
-                            </div>
-                          )}
-                          <div>
-                            <span className="font-bold text-slate-900 dark:text-white block">{animal.animal_code}</span>
-                            {animal.animal_name && (
-                              <span className="text-xs text-slate-500 dark:text-slate-400">{animal.animal_name}</span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
-                        <div className="font-medium text-slate-900 dark:text-slate-200">{animal.species}</div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">{animal.breed || "Standard"}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
-                          animal.gender === "Female"
-                            ? "bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300"
-                            : "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
-                        }`}>
-                          {animal.gender === "Female" ? "♀ Female" : "♂ Male"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
-                        <div className="font-medium text-slate-900 dark:text-slate-100">
-                          {calculateAge(animal.birth_date)}
-                        </div>
-                        {animal.birth_date && (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            DOB: {new Date(animal.birth_date).toLocaleDateString()}
+            <>
+              {/* Mobile / Small Screen Card View */}
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 md:hidden">
+                {filteredAnimals.map((animal) => (
+                  <div key={animal.id} className="p-4 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {animal.image_url ? (
+                          <img
+                            src={animal.image_url}
+                            alt={animal.animal_code}
+                            className="h-12 w-12 rounded-xl object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                          />
+                        ) : (
+                          <div className="h-12 w-12 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0 border border-emerald-300/40">
+                            <Tractor className="h-6 w-6" />
                           </div>
                         )}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">
-                        {animal.weight ? `${animal.weight.toFixed(1)} kg` : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 font-mono">
-                        {animal.rfid_number || "None"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <select
-                            value={animal.health_status || "Healthy"}
-                            disabled={statusUpdatingId === animal.id}
-                            onChange={(e) => handleQuickStatusChange(animal, e.target.value)}
-                            className={`rounded-full border px-2.5 py-1 text-xs font-bold shadow-sm cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${getStatusBadgeClass(animal.health_status)}`}
-                            title="I-click para baguhin ang status (e.g. Sold, Deceased, Healthy)"
-                          >
-                            {STATUS_OPTIONS.map((opt) => (
-                              <option
-                                key={opt.value}
-                                value={opt.value}
-                                className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-medium"
-                              >
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                          {statusUpdatingId === animal.id && (
-                            <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Updating...</span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-extrabold text-base text-slate-900 dark:text-white">
+                              Tag: {animal.animal_code}
+                            </span>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              animal.gender === "Female"
+                                ? "bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300"
+                                : "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+                            }`}>
+                              {animal.gender === "Female" ? "♀ Female" : "♂ Male"}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                            {animal.species} • {animal.breed || "Standard"}
+                          </div>
+                          {animal.rfid_number && (
+                            <div className="text-[11px] font-mono text-slate-400">
+                              RFID: {animal.rfid_number}
+                            </div>
                           )}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 px-2.5 font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:text-white dark:hover:bg-slate-700"
-                            onClick={() => navigate(`/livestock/${animal.id}`)}
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                          onClick={() => navigate(`/livestock/${animal.id}`)}
+                        >
+                          View
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-rose-500"
+                          onClick={() => setDeletingAnimal(animal)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                      <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
+                        <span>Age: <strong>{calculateAge(animal.birth_date)}</strong></span>
+                        <span>•</span>
+                        <span>Weight: <strong>{animal.weight ? `${animal.weight.toFixed(1)} kg` : "—"}</strong></span>
+                      </div>
+
+                      <select
+                        value={animal.health_status || "Healthy"}
+                        disabled={statusUpdatingId === animal.id}
+                        onChange={(e) => handleQuickStatusChange(animal, e.target.value)}
+                        className={`rounded-full border px-2.5 py-1 text-xs font-bold shadow-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${getStatusBadgeClass(animal.health_status)}`}
+                      >
+                        {STATUS_OPTIONS.map((opt) => (
+                          <option
+                            key={opt.value}
+                            value={opt.value}
+                            className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-medium"
                           >
-                            View
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
-                            title="Burahin ang animal record"
-                            onClick={() => setDeletingAnimal(animal)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Spacious 6-Column Table (100% visible without clipping) */}
+              <div className="hidden md:block w-full overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs uppercase border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Animal &amp; RFID</th>
+                      <th className="px-4 py-3 font-semibold">Species, Breed &amp; Gender</th>
+                      <th className="px-4 py-3 font-semibold">Age (DOB)</th>
+                      <th className="px-4 py-3 font-semibold">Weight</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 text-right font-semibold">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="bg-white dark:bg-slate-900/80 divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredAnimals.map((animal) => (
+                      <tr key={animal.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors">
+                        <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
+                          <div className="flex items-center gap-3">
+                            {animal.image_url ? (
+                              <img
+                                src={animal.image_url}
+                                alt={animal.animal_code}
+                                className="h-10 w-10 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                              />
+                            ) : (
+                              <div className="h-10 w-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0 border border-emerald-300/40">
+                                <Tractor className="h-5 w-5" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <span className="font-bold text-slate-900 dark:text-white block">
+                                {animal.animal_code}
+                                {animal.animal_name && (
+                                  <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+                                    ({animal.animal_name})
+                                  </span>
+                                )}
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                RFID: {animal.rfid_number || "None"}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">{animal.species}</span>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              animal.gender === "Female"
+                                ? "bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300"
+                                : "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
+                            }`}>
+                              {animal.gender === "Female" ? "♀ Female" : "♂ Male"}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {animal.breed || "Standard"}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                            {calculateAge(animal.birth_date)}
+                          </div>
+                          {animal.birth_date && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              DOB: {new Date(animal.birth_date).toLocaleDateString()}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 whitespace-nowrap font-semibold text-slate-800 dark:text-slate-200">
+                          {animal.weight ? `${animal.weight.toFixed(1)} kg` : "—"}
+                        </td>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={animal.health_status || "Healthy"}
+                              disabled={statusUpdatingId === animal.id}
+                              onChange={(e) => handleQuickStatusChange(animal, e.target.value)}
+                              className={`rounded-full border px-2.5 py-1 text-xs font-bold shadow-sm cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${getStatusBadgeClass(animal.health_status)}`}
+                              title="I-click para baguhin ang status (e.g. Sold, Deceased, Healthy)"
+                            >
+                              {STATUS_OPTIONS.map((opt) => (
+                                <option
+                                  key={opt.value}
+                                  value={opt.value}
+                                  className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-medium"
+                                >
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                            {statusUpdatingId === animal.id && (
+                              <span className="text-[10px] text-emerald-500 animate-pulse font-medium">Updating...</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 px-2.5 font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:text-white dark:hover:bg-slate-700"
+                              onClick={() => navigate(`/livestock/${animal.id}`)}
+                            >
+                              View
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
+                              title="Burahin ang animal record"
+                              onClick={() => setDeletingAnimal(animal)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
