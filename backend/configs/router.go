@@ -129,6 +129,7 @@ func NewRouter(serveStatic bool) *gin.Engine {
 		{
 			vaccinationRoutes.POST("/", vaccinationHandler.Create)
 			vaccinationRoutes.GET("/", vaccinationHandler.GetAll)
+			vaccinationRoutes.PUT("/:id", vaccinationHandler.Update)
 			vaccinationRoutes.DELETE("/:id", vaccinationHandler.Delete)
 		}
 
@@ -152,6 +153,8 @@ func NewRouter(serveStatic bool) *gin.Engine {
 		{
 			financeGroup.POST("/", financeHandler.Create)
 			financeGroup.GET("/", financeHandler.GetAll)
+			financeGroup.PUT("/:id", financeHandler.Update)
+			financeGroup.DELETE("/:id", financeHandler.Delete)
 		}
 
 		notificationGroup := v1.Group("/notifications")

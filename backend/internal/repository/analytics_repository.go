@@ -35,14 +35,24 @@ func (r *AnalyticsRepository) GetDashboardStats() (*domain.DashboardStats, error
 		Count(&activePregnancies)
 	stats.ActivePregnancies = activePregnancies
 
-	// Sum Feed Cost
-	r.db.Model(&domain.FeedRecord{}).Select("COALESCE(SUM(cost), 0)").Scan(&stats.TotalFeedCost)
+	// Sum Feed Cost (from Finance Feed expenses or FeedRecords, whichever is larger)
+	var feedRecCost float64
+	r.db.Model(&domain.FeedRecord{}).Select("COALESCE(SUM(cost), 0)").Scan(&feedRecCost)
+	var financeFeedCost float64
+	r.db.Model(&domain.Finance{}).
+		Where("type = ? AND (LOWER(category) LIKE '%feed%' OR LOWER(category) LIKE '%pakain%')", "Expense").
+		Select("COALESCE(SUM(amount), 0)").Scan(&financeFeedCost)
+	if financeFeedCost > feedRecCost {
+		stats.TotalFeedCost = financeFeedCost
+	} else {
+		stats.TotalFeedCost = feedRecCost
+	}
 
 	// Sum Total Expenses (Finance Expenses)
 	r.db.Model(&domain.Finance{}).Where("type = ?", "Expense").Select("COALESCE(SUM(amount), 0)").Scan(&stats.TotalExpenses)
 
 	// Expense Breakdown
-	r.db.Model(&domain.Finance{}).Where("type = ?", "Expense").Select("category as name, COALESCE(SUM(amount), 0) as value").Group("category").Scan(&stats.ExpenseBreakdown)
+	r.db.Model(&domain.Finance{}).Where("type = ?", "Expense").Select("category as category, COALESCE(SUM(amount), 0) as amount").Group("category").Scan(&stats.ExpenseBreakdown)
 
 	// Health Status Breakdown
 	r.db.Model(&domain.Livestock{}).Where("deleted_at IS NULL").Select("health_status as status, count(id) as count").Group("health_status").Scan(&stats.HealthStatusData)

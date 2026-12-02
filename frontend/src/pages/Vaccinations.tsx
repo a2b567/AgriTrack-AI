@@ -9,6 +9,7 @@ import {
   Pill,
   Calendar,
   CheckCircle2,
+  Edit2,
   Trash2,
   X,
   Loader2,
@@ -36,6 +37,7 @@ import {
   safeStopScanner,
 } from "@/lib/scannerUtils"
 import { parseDosageRule, calculateDoseFromWeight } from "@/lib/dosageUtils"
+import { MEDICINE_TYPE_OPTIONS, CATEGORIES as STANDARD_MED_TYPES } from "@/pages/MedicineStock"
 
 export interface AnimalOption {
   id: number
@@ -96,6 +98,19 @@ function getCurrentDateTimeLocal(): string {
   return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
+// Convert ISO string to input type="datetime-local" (YYYY-MM-DDTHH:mm)
+function toDateTimeLocal(isoStr?: string | null): string {
+  if (!isoStr) return getCurrentDateTimeLocal()
+  const d = new Date(isoStr)
+  if (isNaN(d.getTime())) return getCurrentDateTimeLocal()
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, "0")
+  const day = String(d.getDate()).padStart(2, "0")
+  const hours = String(d.getHours()).padStart(2, "0")
+  const minutes = String(d.getMinutes()).padStart(2, "0")
+  return `${year}-${month}-${day}T${hours}:${minutes}`
+}
+
 // Format timestamp for display in table and cards
 function formatTimestamp(isoStr?: string | null): { date: string; time: string; full: string } {
   if (!isoStr) return { date: "—", time: "", full: "—" }
@@ -128,7 +143,9 @@ export default function Vaccinations() {
 
   // Modal State
   const [showAddModal, setShowAddModal] = useState(false)
+  const [editingRecord, setEditingRecord] = useState<VaccinationRecord | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const skipNextAutoDoseRef = useRef<boolean>(false)
 
   // Selected Animal & Scanner in Form
   const [scannedAnimal, setScannedAnimal] = useState<AnimalOption | null>(null)
@@ -149,15 +166,15 @@ export default function Vaccinations() {
   const [torchSupported, setTorchSupported] = useState(false)
   const scannerRef = useRef<Html5Qrcode | null>(null)
 
-  // Form State
+  // Form State (Cost removed - all costing handled in Finance)
   const [formData, setFormData] = useState({
     animal_id: "",
     medicine_id: "",
     vaccine_name: "",
     vaccine_type: "Vaccines",
+    custom_vaccine_type: "",
     dose: "1",
     dose_unit: "dose",
-    cost: "0",
     date_given: getCurrentDateTimeLocal(),
     next_due_date: "",
     notes: "",
@@ -326,6 +343,7 @@ export default function Vaccinations() {
         text: `Animal Verified: Code ${found.animal_code} (${found.species} • ${found.breed || "Standard"})`,
       })
       if (autoOpenModal) {
+        setEditingRecord(null)
         setShowAddModal(true)
       }
     } else {
@@ -343,8 +361,7 @@ export default function Vaccinations() {
       setFormData((prev) => ({
         ...prev,
         medicine_id: "",
-        vaccine_name: "",
-        cost: "0",
+        vaccine_name: editingRecord ? prev.vaccine_name : "",
       }))
       return
     }
@@ -367,16 +384,15 @@ export default function Vaccinations() {
         }
       }
 
-      const doseNum = parseFloat(doseVal) || 1
-      const totalCost = (med.cost_per_unit || 0) * doseNum
+      const isStandardType = STANDARD_MED_TYPES.includes(med.category || "")
       setFormData((prev) => ({
         ...prev,
         medicine_id: medicineId,
         vaccine_name: med.item_name,
-        vaccine_type: med.category,
+        vaccine_type: isStandardType ? med.category : "Others",
+        custom_vaccine_type: isStandardType ? "" : (med.category || ""),
         dose: doseVal,
         dose_unit: doseUnitVal,
-        cost: totalCost.toFixed(2),
       }))
     }
   }
@@ -410,6 +426,10 @@ export default function Vaccinations() {
 
   // Automatically recalculate and populate dose whenever active rule, animal, or animalWeightInput changes
   useEffect(() => {
+    if (skipNextAutoDoseRef.current) {
+      skipNextAutoDoseRef.current = false
+      return
+    }
     const weightNum = parseFloat(animalWeightInput) || scannedAnimal?.weight || 0
     if (activeDosageRule && weightNum > 0) {
       const rec = calculateDoseFromWeight(weightNum, activeDosageRule)
@@ -423,30 +443,72 @@ export default function Vaccinations() {
 
   // Handle Dose Change
   const handleDoseChange = (doseVal: string) => {
-    const doseNum = parseFloat(doseVal) || 0
-    let costVal = formData.cost
-    if (selectedMed) {
-      costVal = ((selectedMed.cost_per_unit || 0) * doseNum).toFixed(2)
-    }
-    setFormData((prev) => ({ ...prev, dose: doseVal, cost: costVal }))
+    setFormData((prev) => ({ ...prev, dose: doseVal }))
   }
 
   const handleOpenModalWithAnimal = (animal?: AnimalOption) => {
+    setEditingRecord(null)
+    skipNextAutoDoseRef.current = false
+    setCustomDoseAmount("")
+    setShowCustomRuleEditor(false)
     if (animal) {
       setScannedAnimal(animal)
-      setFormData((prev) => ({
-        ...prev,
+      setFormData({
         animal_id: animal.id.toString(),
+        medicine_id: "",
+        vaccine_name: "",
+        vaccine_type: "Vaccines",
+        custom_vaccine_type: "",
+        dose: "1",
+        dose_unit: "dose",
         date_given: getCurrentDateTimeLocal(),
-      }))
+        next_due_date: "",
+        notes: "",
+      })
     } else {
       setScannedAnimal(null)
-      setFormData((prev) => ({
-        ...prev,
+      setFormData({
         animal_id: "",
+        medicine_id: "",
+        vaccine_name: "",
+        vaccine_type: "Vaccines",
+        custom_vaccine_type: "",
+        dose: "1",
+        dose_unit: "dose",
         date_given: getCurrentDateTimeLocal(),
-      }))
+        next_due_date: "",
+        notes: "",
+      })
     }
+    setScanMessage(null)
+    setTagSearchInput("")
+    setShowAddModal(true)
+  }
+
+  const handleOpenEditModal = (record: VaccinationRecord) => {
+    setEditingRecord(record)
+    skipNextAutoDoseRef.current = true
+    setCustomDoseAmount("")
+    setShowCustomRuleEditor(false)
+
+    const matchedAnimal =
+      animals.find((a) => a.id === record.animal_id) || record.animal || null
+    setScannedAnimal(matchedAnimal)
+    setAnimalWeightInput(matchedAnimal?.weight ? matchedAnimal.weight.toString() : "")
+
+    const isStandardType = STANDARD_MED_TYPES.includes(record.vaccine_type || "")
+    setFormData({
+      animal_id: record.animal_id.toString(),
+      medicine_id: record.medicine_id ? record.medicine_id.toString() : "",
+      vaccine_name: record.vaccine_name || "",
+      vaccine_type: isStandardType ? (record.vaccine_type || "Vaccines") : "Others",
+      custom_vaccine_type: isStandardType ? "" : (record.vaccine_type || ""),
+      dose: record.dose ? record.dose.toString() : "1",
+      dose_unit: record.dose_unit || "dose",
+      date_given: toDateTimeLocal(record.date_given),
+      next_due_date: record.next_due_date ? record.next_due_date.split("T")[0] : "",
+      notes: record.notes || "",
+    })
     setScanMessage(null)
     setTagSearchInput("")
     setShowAddModal(true)
@@ -465,7 +527,7 @@ export default function Vaccinations() {
       return
     }
 
-    if (selectedMed && selectedMed.quantity <= 0) {
+    if (!editingRecord && selectedMed && selectedMed.quantity <= 0) {
       const confirmProceed = window.confirm(
         `Warning: ${selectedMed.item_name} has 0 stock remaining in Medicine Stock inventory. Proceed anyway?`
       )
@@ -474,11 +536,16 @@ export default function Vaccinations() {
 
     try {
       setSubmitting(true)
+      const resolvedType =
+        formData.vaccine_type === "Others" && formData.custom_vaccine_type.trim()
+          ? formData.custom_vaccine_type.trim()
+          : formData.vaccine_type || "Vaccines"
+
       const payload: any = {
         animal_id: parseInt(formData.animal_id),
         vaccine_name: formData.vaccine_name.trim(),
-        vaccine_type: formData.vaccine_type || "Vaccines",
-        cost: parseFloat(formData.cost) || 0,
+        vaccine_type: resolvedType,
+        cost: 0,
         dose: parseFloat(formData.dose) || 1,
         dose_unit: formData.dose_unit || "unit",
         date_given: new Date(formData.date_given).toISOString(), // Full timestamp with date and time
@@ -487,13 +554,21 @@ export default function Vaccinations() {
 
       if (formData.medicine_id) {
         payload.medicine_id = parseInt(formData.medicine_id)
+      } else {
+        payload.medicine_id = null
       }
 
       if (formData.next_due_date) {
         payload.next_due_date = new Date(formData.next_due_date).toISOString()
+      } else {
+        payload.next_due_date = null
       }
 
-      await api.post("/vaccinations/", payload)
+      if (editingRecord) {
+        await api.put(`/vaccinations/${editingRecord.id}`, payload)
+      } else {
+        await api.post("/vaccinations/", payload)
+      }
 
       // If animal weight was provided and changed, save it to the animal's record
       if (
@@ -511,13 +586,20 @@ export default function Vaccinations() {
       setShowAddModal(false)
       await fetchData() // Refresh records and updated medicine stock!
 
-      alert(
-        `Successfully logged treatment for ${scannedAnimal?.animal_code || `Animal #${formData.animal_id}`} at ${
-          formatTimestamp(formData.date_given).full
-        }! ${formData.medicine_id ? "Inventory stock was automatically deducted." : ""}`
-      )
+      if (editingRecord) {
+        alert(
+          `Matagumpay na na-update ang medical record para kay ${scannedAnimal?.animal_code || `Animal #${formData.animal_id}`}!`
+        )
+      } else {
+        alert(
+          `Successfully logged treatment for ${scannedAnimal?.animal_code || `Animal #${formData.animal_id}`} at ${
+            formatTimestamp(formData.date_given).full
+          }! ${formData.medicine_id ? "Inventory stock was automatically deducted." : ""}`
+        )
+      }
 
       // Reset
+      setEditingRecord(null)
       setScannedAnimal(null)
       setAnimalWeightInput("")
       setCustomDoseAmount("")
@@ -527,16 +609,16 @@ export default function Vaccinations() {
         medicine_id: "",
         vaccine_name: "",
         vaccine_type: "Vaccines",
+        custom_vaccine_type: "",
         dose: "1",
         dose_unit: "dose",
-        cost: "0",
         date_given: getCurrentDateTimeLocal(),
         next_due_date: "",
         notes: "",
       })
     } catch (err: any) {
       console.error("Failed to record treatment:", err)
-      const msg = err.response?.data?.details || err.response?.data?.error || "Error recording health entry."
+      const msg = err.response?.data?.details || err.response?.data?.error || "Error saving medical & health record."
       alert(msg)
     } finally {
       setSubmitting(false)
@@ -573,15 +655,30 @@ export default function Vaccinations() {
     })
   }, [vaccinations, categoryFilter, searchQuery])
 
-  // Statistics
+  // Dynamic categories list for filter dropdown
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>(STANDARD_MED_TYPES)
+    vaccinations.forEach((v) => {
+      if (v.vaccine_type) set.add(v.vaccine_type)
+    })
+    return Array.from(set)
+  }, [vaccinations])
+
+  // Statistics (Cost removed - all costing is managed in Finance)
   const stats = useMemo(() => {
     const totalRecords = vaccinations.length
-    const totalCost = vaccinations.reduce((sum, v) => sum + (v.cost || 0), 0)
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const upcomingCount = vaccinations.filter((v) => {
+      if (!v.next_due_date) return false
+      const d = new Date(v.next_due_date)
+      return !isNaN(d.getTime()) && d >= today
+    }).length
     const vaccinesCount = vaccinations.filter(
       (v) => v.vaccine_type?.toLowerCase() === "vaccine" || v.vaccine_type?.toLowerCase() === "vaccines"
     ).length
     const medsCount = totalRecords - vaccinesCount
-    return { totalRecords, totalCost, vaccinesCount, medsCount }
+    return { totalRecords, upcomingCount, vaccinesCount, medsCount }
   }, [vaccinations])
 
   const exportToCSV = () => {
@@ -591,9 +688,8 @@ export default function Vaccinations() {
       "Animal RFID",
       "Species",
       "Treatment / Medicine",
-      "Category",
+      "Medicine Type",
       "Dose Administered",
-      "Cost (PHP)",
       "Date & Time Given",
       "Next Due Date",
       "Notes",
@@ -607,7 +703,6 @@ export default function Vaccinations() {
       `"${v.vaccine_name || ""}"`,
       `"${v.vaccine_type || ""}"`,
       `"${v.dose || 1} ${v.dose_unit || ""}"`,
-      v.cost || 0,
       `"${formatTimestamp(v.date_given).full}"`,
       v.next_due_date ? `"${formatTimestamp(v.next_due_date).date}"` : "N/A",
       `"${(v.notes || "").replace(/"/g, '""')}"`,
@@ -804,12 +899,12 @@ export default function Vaccinations() {
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Total Medical Expenses
+                Upcoming Boosters / Follow-ups
               </p>
               <h3 className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
-                ₱{stats.totalCost.toFixed(2)}
+                {stats.upcomingCount}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">Logged treatment costs</p>
+              <p className="text-xs text-slate-400 mt-0.5">Scheduled next due dates</p>
             </div>
             <div className="h-12 w-12 rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 flex items-center justify-center">
               <Sparkles className="h-6 w-6" />
@@ -834,7 +929,7 @@ export default function Vaccinations() {
 
             <div className="flex items-center gap-2">
               <Label htmlFor="categoryFilter" className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                Category:
+                Type:
               </Label>
               <select
                 id="categoryFilter"
@@ -843,14 +938,12 @@ export default function Vaccinations() {
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 className="flex h-9 rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
-                <option value="ALL">All Categories</option>
-                <option value="Vaccines">Vaccines</option>
-                <option value="Antibiotics">Antibiotics</option>
-                <option value="Dewormers (Purga)">Dewormers (Purga)</option>
-                <option value="Vitamins & Supplements">Vitamins & Supplements</option>
-                <option value="Anti-inflammatory & Pain">Anti-inflammatory & Pain</option>
-                <option value="Wound Care & Antiseptics">Wound Care & Antiseptics</option>
-                <option value="General Supplies">General Supplies</option>
+                <option value="ALL">All Medicine Types</option>
+                {availableCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -891,12 +984,11 @@ export default function Vaccinations() {
                   <tr>
                     <th className="px-5 py-3 font-semibold">Animal</th>
                     <th className="px-5 py-3 font-semibold">Treatment / Medicine</th>
-                    <th className="px-4 py-3 font-semibold">Category</th>
+                    <th className="px-4 py-3 font-semibold">Type of Medicine</th>
                     <th className="px-4 py-3 font-semibold">Dose Given</th>
-                    <th className="px-4 py-3 font-semibold">Cost (₱)</th>
                     <th className="px-4 py-3 font-semibold">Timestamp Given (Petsa at Oras)</th>
                     <th className="px-4 py-3 font-semibold">Next Due Date</th>
-                    <th className="px-4 py-3 text-right font-semibold">Action</th>
+                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -966,11 +1058,6 @@ export default function Vaccinations() {
                           {v.dose || 1} {v.dose_unit || "unit"}
                         </td>
 
-                        {/* Cost */}
-                        <td className="px-4 py-4 whitespace-nowrap font-semibold text-slate-900 dark:text-white">
-                          ₱{v.cost ? v.cost.toFixed(2) : "0.00"}
-                        </td>
-
                         {/* Exact Timestamp Given */}
                         <td className="px-4 py-4 whitespace-nowrap">
                           <div className="space-y-0.5">
@@ -997,18 +1084,30 @@ export default function Vaccinations() {
                           )}
                         </td>
 
-                        {/* Action */}
+                        {/* Actions: Edit & Delete */}
                         <td className="px-4 py-4 whitespace-nowrap text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(v.id)}
-                            className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                            title="Delete record"
-                            aria-label="Delete record"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleOpenEditModal(v)}
+                              className="h-8 w-8 p-0 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:text-indigo-300 dark:hover:bg-indigo-950/40"
+                              title="Edit record"
+                              aria-label="Edit record"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(v.id)}
+                              className="h-8 w-8 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                              title="Delete record"
+                              aria-label="Delete record"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     )
@@ -1026,7 +1125,10 @@ export default function Vaccinations() {
           <div className="relative w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-7 shadow-2xl my-8 max-h-[92vh] overflow-y-auto">
             {/* Close Button */}
             <button
-              onClick={() => setShowAddModal(false)}
+              onClick={() => {
+                setShowAddModal(false)
+                setEditingRecord(null)
+              }}
               className="absolute top-5 right-5 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors"
               aria-label="Close modal"
             >
@@ -1040,10 +1142,12 @@ export default function Vaccinations() {
               </div>
               <div>
                 <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                  Administer Medicine & Health Log
+                  {editingRecord ? "Edit Medical & Health Record" : "Administer Medicine & Health Log"}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                  I-verify ang hayop, piliin ang gamot na ibabawas sa imbentaryo, at itala ang eksaktong oras.
+                  {editingRecord
+                    ? "I-edit ang mga detalye ng panggagamot, dosis, uri ng gamot, petsa, o obserbasyon."
+                    : "I-verify ang hayop, piliin ang gamot na ibabawas sa imbentaryo, at itala ang eksaktong oras."}
                 </p>
               </div>
             </div>
@@ -1375,11 +1479,11 @@ export default function Vaccinations() {
                   )
                 })()}
 
-                {/* Or Custom Medicine Name if not in inventory */}
-                {!formData.medicine_id && (
+                {/* Custom Medicine Name (if not in inventory or editing) */}
+                {(!formData.medicine_id || editingRecord) && (
                   <div className="space-y-1.5 pt-1">
                     <Label htmlFor="custom_vaccine_name" className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                      O mag-type ng pangalan ng gamot (kung wala sa imbentaryo):
+                      {editingRecord ? "Pangalan ng Gamot / Treatment *" : "O mag-type ng pangalan ng gamot (kung wala sa imbentaryo):"}
                     </Label>
                     <Input
                       id="custom_vaccine_name"
@@ -1393,8 +1497,39 @@ export default function Vaccinations() {
                   </div>
                 )}
 
-                {/* Dose, Unit & Cost in 3 neat columns */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                {/* Medicine Type Selector */}
+                <div className="space-y-1.5 pt-1">
+                  <Label htmlFor="admin_vaccine_type" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Type of Medicine (Uri ng Gamot) *
+                  </Label>
+                  <select
+                    id="admin_vaccine_type"
+                    name="admin_vaccine_type"
+                    value={formData.vaccine_type}
+                    onChange={(e) => setFormData({ ...formData, vaccine_type: e.target.value })}
+                    className="flex h-10 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    {MEDICINE_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  {formData.vaccine_type === "Others" && (
+                    <Input
+                      id="admin_custom_vaccine_type"
+                      name="admin_custom_vaccine_type"
+                      autoComplete="off"
+                      placeholder="Ilagay ang uri ng gamot (e.g. Electrolytes, Probiotics...)"
+                      value={formData.custom_vaccine_type}
+                      onChange={(e) => setFormData({ ...formData, custom_vaccine_type: e.target.value })}
+                      className="mt-1.5 bg-white dark:bg-slate-900 h-10 rounded-xl text-sm"
+                    />
+                  )}
+                </div>
+
+                {/* Dose & Packaging / Unit (Cost removed - all costing handled in Finance) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1.5">
                     <Label htmlFor="admin_dose" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Dose Amount (Dosis) *
@@ -1403,8 +1538,8 @@ export default function Vaccinations() {
                       id="admin_dose"
                       name="admin_dose"
                       type="number"
-                      step="0.1"
-                      min="0.1"
+                      step="0.01"
+                      min="0.01"
                       required
                       value={formData.dose}
                       onChange={(e) => handleDoseChange(e.target.value)}
@@ -1424,25 +1559,6 @@ export default function Vaccinations() {
                       onChange={(e) => setFormData({ ...formData, dose_unit: e.target.value })}
                       className="bg-white dark:bg-slate-900 h-10 rounded-xl"
                     />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="admin_cost" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Total Cost (Halaga)
-                    </Label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">₱</span>
-                      <Input
-                        id="admin_cost"
-                        name="admin_cost"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={formData.cost}
-                        onChange={(e) => setFormData({ ...formData, cost: e.target.value })}
-                        className="bg-white dark:bg-slate-900 pl-7 h-10 rounded-xl font-bold text-emerald-600 dark:text-emerald-400"
-                      />
-                    </div>
                   </div>
                 </div>
               </div>
@@ -1523,7 +1639,10 @@ export default function Vaccinations() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setShowAddModal(false)}
+                  onClick={() => {
+                    setShowAddModal(false)
+                    setEditingRecord(null)
+                  }}
                   disabled={submitting}
                   className="rounded-xl px-5 h-11 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
                 >
@@ -1536,11 +1655,11 @@ export default function Vaccinations() {
                 >
                   {submitting ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Recording Treatment...
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {editingRecord ? "Updating Record..." : "Recording Treatment..."}
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Deduct Medicine Stock
+                      <CheckCircle2 className="mr-2 h-4 w-4" /> {editingRecord ? "Update Medical Record" : "Save & Deduct Medicine Stock"}
                     </>
                   )}
                 </Button>

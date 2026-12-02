@@ -51,14 +51,26 @@ export interface MedicineItem {
   updated_at?: string
 }
 
+export const MEDICINE_TYPE_OPTIONS = [
+  { value: "Vaccines", label: "Vaccine (Bakuna)" },
+  { value: "Dewormers (Purga)", label: "Dewormer (Purga)" },
+  { value: "Vitamins & Supplements", label: "Vitamins & Supplements (Bitamina)" },
+  { value: "Antibiotics", label: "Antibiotics (Antibyotiko)" },
+  { value: "Anti-inflammatory & Pain", label: "Anti-inflammatory & Pain" },
+  { value: "Wound Care & Antiseptics", label: "Wound Care & Antiseptics" },
+  { value: "General Supplies", label: "General Supplies" },
+  { value: "Others", label: "Others (Iba pa)" },
+] as const
+
 export const CATEGORIES = [
-  "Antibiotics",
   "Vaccines",
-  "Vitamins & Supplements",
   "Dewormers (Purga)",
+  "Vitamins & Supplements",
+  "Antibiotics",
   "Anti-inflammatory & Pain",
   "Wound Care & Antiseptics",
   "General Supplies",
+  "Others",
 ]
 
 const UNIT_OPTIONS = [
@@ -92,7 +104,8 @@ export default function MedicineStock() {
   // Form State
   const [formData, setFormData] = useState({
     item_name: "",
-    category: "Antibiotics",
+    category: "Vaccines",
+    custom_category: "",
     quantity: "10",
     unit: "vials (100ml)",
     min_stock: "5",
@@ -131,7 +144,8 @@ export default function MedicineStock() {
     setEditingItem(null)
     setFormData({
       item_name: "",
-      category: "Antibiotics",
+      category: "Vaccines",
+      custom_category: "",
       quantity: "10",
       unit: "vials (100ml)",
       min_stock: "5",
@@ -158,9 +172,11 @@ export default function MedicineStock() {
       unit: rule ? rule.unit : "ml",
       weight: rule ? rule.weight.toString() : "",
     })
+    const isStandardType = CATEGORIES.includes(item.category || "")
     setFormData({
       item_name: item.item_name || "",
-      category: item.category || "Antibiotics",
+      category: isStandardType ? item.category : "Others",
+      custom_category: isStandardType ? "" : (item.category || ""),
       quantity: item.quantity?.toString() || "0",
       unit: item.unit || "vials (100ml)",
       min_stock: item.min_stock?.toString() || "5",
@@ -192,9 +208,14 @@ export default function MedicineStock() {
         formData.notes
       )
 
+      const resolvedCategory =
+        formData.category === "Others" && formData.custom_category.trim()
+          ? formData.custom_category.trim()
+          : formData.category
+
       const payload: any = {
         item_name: formData.item_name.trim(),
-        category: formData.category,
+        category: resolvedCategory,
         quantity: parseFloat(formData.quantity) || 0,
         unit: formData.unit,
         min_stock: parseFloat(formData.min_stock) || 5,
@@ -255,20 +276,32 @@ export default function MedicineStock() {
     }
   }
 
+  // Dynamic list of all medicine types (standard + any custom types added via Others)
+  const allCategoryFilters = useMemo(() => {
+    const customTypes = new Set<string>()
+    medicines.forEach((m) => {
+      if (m.category && !CATEGORIES.includes(m.category)) {
+        customTypes.add(m.category)
+      }
+    })
+    return [...CATEGORIES, ...Array.from(customTypes)]
+  }, [medicines])
+
   // KPIs
   const stats = useMemo(() => {
     let totalItems = medicines.length
     let lowStockCount = 0
     let expiringSoonCount = 0
-    let totalValuation = 0
+    let wellStockedCount = 0
 
     const now = new Date()
     const sixtyDaysLater = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000)
 
     medicines.forEach((m) => {
-      totalValuation += (m.quantity || 0) * (m.cost_per_unit || 0)
       if (m.quantity <= m.min_stock) {
         lowStockCount++
+      } else {
+        wellStockedCount++
       }
       if (m.expiry_date) {
         const exp = new Date(m.expiry_date)
@@ -278,7 +311,7 @@ export default function MedicineStock() {
       }
     })
 
-    return { totalItems, lowStockCount, expiringSoonCount, totalValuation }
+    return { totalItems, lowStockCount, expiringSoonCount, wellStockedCount }
   }, [medicines])
 
   // Filtered List
@@ -306,12 +339,10 @@ export default function MedicineStock() {
     const headers = [
       "ID",
       "Item Name",
-      "Category",
+      "Medicine Type",
       "Stock Level",
       "Unit",
       "Min Stock Threshold",
-      "Cost/Unit (PHP)",
-      "Total Value (PHP)",
       "Supplier",
       "Batch Number",
       "Expiry Date",
@@ -326,8 +357,6 @@ export default function MedicineStock() {
       m.quantity || 0,
       `"${m.unit || ""}"`,
       m.min_stock || 0,
-      m.cost_per_unit || 0,
-      ((m.quantity || 0) * (m.cost_per_unit || 0)).toFixed(2),
       `"${m.supplier || ""}"`,
       `"${m.batch_number || ""}"`,
       m.expiry_date ? new Date(m.expiry_date).toLocaleDateString() : "N/A",
@@ -478,12 +507,12 @@ export default function MedicineStock() {
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Total Valuation
+                Well-Stocked Items
               </p>
-              <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-                ₱{stats.totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <h3 className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                {stats.wellStockedCount}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">Current inventory cost</p>
+              <p className="text-xs text-slate-400 mt-0.5">Ready for treatment</p>
             </div>
             <div className="h-12 w-12 rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 flex items-center justify-center">
               <ShieldCheck className="h-6 w-6" />
@@ -505,7 +534,7 @@ export default function MedicineStock() {
           All Medicines ({medicines.length})
         </button>
 
-        {CATEGORIES.map((cat) => {
+        {allCategoryFilters.map((cat) => {
           const count = medicines.filter((m) => m.category === cat).length
           return (
             <button
@@ -598,9 +627,9 @@ export default function MedicineStock() {
                 <thead className="text-xs uppercase border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
                   <tr>
                     <th className="px-5 py-3 font-semibold">Medicine / Supply</th>
-                    <th className="px-4 py-3 font-semibold">Category</th>
+                    <th className="px-4 py-3 font-semibold">Type of Medicine</th>
                     <th className="px-4 py-3 font-semibold">Stock Level</th>
-                    <th className="px-4 py-3 font-semibold">Cost / Unit</th>
+                    <th className="px-4 py-3 font-semibold">Dosage Rule</th>
                     <th className="px-4 py-3 font-semibold">Expiry</th>
                     <th className="px-4 py-3 font-semibold">Location</th>
                     <th className="px-4 py-3 font-semibold text-center">Quick Adjust</th>
@@ -633,25 +662,11 @@ export default function MedicineStock() {
                                 )}
                                 {item.supplier && <span>• {item.supplier}</span>}
                               </div>
-                              {item.notes && (
+                              {item.notes && stripDosageTag(item.notes) && (
                                 <p className="text-[11px] text-slate-400 italic line-clamp-1 mt-0.5">
                                   {stripDosageTag(item.notes)}
                                 </p>
                               )}
-                              {(() => {
-                                const rule = parseDosageRule(item.notes, item.dosage_amount, item.dosage_weight, item.dosage_unit)
-                                if (rule) {
-                                  return (
-                                    <div className="mt-1 flex items-center gap-1">
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
-                                        <Scale className="h-3 w-3 text-indigo-500" />
-                                        Dosis: {rule.amount} {rule.unit} kada {rule.weight} kg
-                                      </span>
-                                    </div>
-                                  )
-                                }
-                                return null
-                              })()}
                             </div>
                           </div>
                         </td>
@@ -694,12 +709,18 @@ export default function MedicineStock() {
                         </td>
 
                         <td className="px-4 py-4 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                          <div className="font-semibold text-slate-900 dark:text-white">
-                            ₱{item.cost_per_unit?.toFixed(2)}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            Total: ₱{((item.quantity || 0) * (item.cost_per_unit || 0)).toFixed(2)}
-                          </div>
+                          {(() => {
+                            const rule = parseDosageRule(item.notes, item.dosage_amount, item.dosage_weight, item.dosage_unit)
+                            if (rule) {
+                              return (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
+                                  <Scale className="h-3.5 w-3.5 text-indigo-500" />
+                                  {rule.amount} {rule.unit} / {rule.weight} kg
+                                </span>
+                              )
+                            }
+                            return <span className="text-xs text-slate-400 italic">Not set</span>
+                          })()}
                         </td>
 
                         <td className="px-4 py-4 whitespace-nowrap text-xs">
@@ -828,11 +849,11 @@ export default function MedicineStock() {
                 />
               </div>
 
-              {/* Category & Unit */}
+              {/* Type of Medicine & Unit */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="med_category" className="text-slate-700 dark:text-slate-300 font-semibold text-xs">
-                    Category *
+                    Type of Medicine (Uri ng Gamot) *
                   </Label>
                   <select
                     id="med_category"
@@ -841,9 +862,9 @@ export default function MedicineStock() {
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     className="flex h-9 w-full rounded-md border border-slate-300 bg-white px-3 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                    {MEDICINE_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
                     ))}
                   </select>
@@ -868,6 +889,24 @@ export default function MedicineStock() {
                   </select>
                 </div>
               </div>
+
+              {/* Custom Medicine Type input when "Others" is selected */}
+              {formData.category === "Others" && (
+                <div className="space-y-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-3">
+                  <Label htmlFor="med_custom_category" className="text-emerald-800 dark:text-emerald-300 font-semibold text-xs">
+                    Specify Medicine Type (Ilagay kung anong uri ng gamot)
+                  </Label>
+                  <Input
+                    id="med_custom_category"
+                    name="med_custom_category"
+                    autoComplete="off"
+                    placeholder="e.g. Electrolytes, Probiotics, Antihistamine, Topical Spray..."
+                    value={formData.custom_category}
+                    onChange={(e) => setFormData({ ...formData, custom_category: e.target.value })}
+                    className="bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-700"
+                  />
+                </div>
+              )}
 
               {/* Quantity & Min Stock */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
