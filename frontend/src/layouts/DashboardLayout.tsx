@@ -402,9 +402,38 @@ export default function DashboardLayout() {
               )}
             </div>
 
-            <div className={`h-9 w-9 md:h-10 md:w-10 rounded-full flex items-center justify-center font-bold border-2 text-sm ${isDarkMode ? "bg-emerald-500/20 text-emerald-300 border-emerald-400" : "bg-emerald-100 text-emerald-800 border-emerald-500"}`}>
-              U
-            </div>
+            {(() => {
+              let userInitial = "U"
+              let userPic = ""
+              let userTitle = "Account"
+              try {
+                const raw = localStorage.getItem("user")
+                if (raw) {
+                  const u = JSON.parse(raw)
+                  const name = `${u.first_name || ""} ${u.last_name || ""}`.trim()
+                  if (name) userInitial = name[0].toUpperCase()
+                  else if (u.email) userInitial = u.email[0].toUpperCase()
+                  if (u.picture) userPic = u.picture
+                  userTitle = name ? `${name} (${u.email || ""})` : u.email || "Account"
+                }
+              } catch {}
+              return userPic ? (
+                <img
+                  src={userPic}
+                  alt={userTitle}
+                  title={userTitle}
+                  referrerPolicy="no-referrer"
+                  className="h-9 w-9 md:h-10 md:w-10 rounded-full object-cover border-2 border-emerald-400 shadow-sm"
+                />
+              ) : (
+                <div
+                  title={userTitle}
+                  className={`h-9 w-9 md:h-10 md:w-10 rounded-full flex items-center justify-center font-bold border-2 text-sm ${isDarkMode ? "bg-emerald-500/20 text-emerald-300 border-emerald-400" : "bg-emerald-100 text-emerald-800 border-emerald-500"}`}
+                >
+                  {userInitial}
+                </div>
+              )
+            })()}
           </div>
         </header>
 

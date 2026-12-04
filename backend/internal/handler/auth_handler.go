@@ -1,11 +1,24 @@
 package handler
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
 
 	"backend/internal/domain"
 	"backend/internal/service"
 	"github.com/gin-gonic/gin"
+)
+
+const (
+	// Official Google reCAPTCHA v2 Checkbox test keys (used only when no production keys are configured)
+	googleRecaptchaV2TestSiteKey   = "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"
+	googleRecaptchaV2TestSecretKey = "6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe"
 )
 
 type AuthHandler struct {
@@ -24,8 +37,96 @@ type RegisterRequest struct {
 }
 
 type LoginRequest struct {
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required"`
+	Email          string `json:"email" binding:"required,email"`
+	Password       string `json:"password" binding:"required"`
+	RecaptchaToken string `json:"recaptcha_token"`
+}
+
+type GoogleLoginRequest struct {
+	AccessToken    string `json:"access_token"`
+	IDToken        string `json:"id_token"`
+	RecaptchaToken string `json:"recaptcha_token"`
+}
+
+func getGoogleClientID() string {
+	if id := strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")); id != "" {
+		return id
+	}
+	return strings.TrimSpace(os.Getenv("VITE_GOOGLE_CLIENT_ID"))
+}
+
+func getRecaptchaKeys() (siteKey string, secretKey string, isTestKey bool) {
+	siteKey = strings.TrimSpace(os.Getenv("RECAPTCHA_SITE_KEY"))
+	if siteKey == "" {
+		siteKey = strings.TrimSpace(os.Getenv("VITE_RECAPTCHA_SITE_KEY"))
+	}
+	secretKey = strings.TrimSpace(os.Getenv("RECAPTCHA_SECRET_KEY"))
+
+	if siteKey == "" && secretKey == "" {
+		return googleRecaptchaV2TestSiteKey, googleRecaptchaV2TestSecretKey, true
+	}
+	if siteKey == "" {
+		siteKey = googleRecaptchaV2TestSiteKey
+		isTestKey = true
+	}
+	if secretKey == "" && siteKey == googleRecaptchaV2TestSiteKey {
+		secretKey = googleRecaptchaV2TestSecretKey
+		isTestKey = true
+	}
+	return siteKey, secretKey, isTestKey
+}
+
+type recaptchaVerifyResponse struct {
+	Success    bool     `json:"success"`
+	ErrorCodes []string `json:"error-codes"`
+}
+
+func verifyRecaptchaV2(token, remoteIP string) error {
+	cleanToken := strings.TrimSpace(token)
+	if cleanToken == "" {
+		return errors.New("Pakikumpleto ang reCAPTCHA v2 verification bago mag-login.")
+	}
+
+	_, secretKey, _ := getRecaptchaKeys()
+	if secretKey == "" {
+		return errors.New("reCAPTCHA secret key is not configured on the server")
+	}
+
+	form := url.Values{}
+	form.Set("secret", secretKey)
+	form.Set("response", cleanToken)
+	if remoteIP != "" {
+		form.Set("remoteip", remoteIP)
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.PostForm("https://www.google.com/recaptcha/api/siteverify", form)
+	if err != nil {
+		return fmt.Errorf("failed to contact Google reCAPTCHA service: %w", err)
+	}
+	defer resp.Body.Close()
+
+	var result recaptchaVerifyResponse
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return errors.New("invalid response from Google reCAPTCHA service")
+	}
+	if !result.Success {
+		return errors.New("reCAPTCHA verification failed or expired. Please try again.")
+	}
+	return nil
+}
+
+// GetAuthConfig exposes public client IDs and site keys to the frontend at runtime
+func (h *AuthHandler) GetAuthConfig(c *gin.Context) {
+	googleClientID := getGoogleClientID()
+	siteKey, _, isTestKey := getRecaptchaKeys()
+
+	c.JSON(http.StatusOK, gin.H{
+		"google_client_id":      googleClientID,
+		"google_enabled":        googleClientID != "",
+		"recaptcha_site_key":    siteKey,
+		"recaptcha_is_test_key": isTestKey,
+	})
 }
 
 func (h *AuthHandler) Register(c *gin.Context) {
@@ -56,6 +157,11 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
+	if err := verifyRecaptchaV2(req.RecaptchaToken, c.ClientIP()); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
 	token, user, err := h.authService.Login(req.Email, req.Password)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
@@ -70,6 +176,150 @@ func (h *AuthHandler) Login(c *gin.Context) {
 			"last_name":  user.LastName,
 			"email":      user.Email,
 			"role_id":    user.RoleID,
+		},
+	})
+}
+
+type googleUserInfo struct {
+	Sub           string `json:"sub"`
+	Email         string `json:"email"`
+	EmailVerified any    `json:"email_verified"`
+	Name          string `json:"name"`
+	GivenName     string `json:"given_name"`
+	FamilyName    string `json:"family_name"`
+	Picture       string `json:"picture"`
+	Aud           string `json:"aud"`
+}
+
+func isEmailVerified(v any) bool {
+	switch val := v.(type) {
+	case bool:
+		return val
+	case string:
+		return strings.EqualFold(val, "true")
+	default:
+		return false
+	}
+}
+
+func verifyGoogleAccountToken(accessToken, idToken string) (*googleUserInfo, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	expectedClientID := getGoogleClientID()
+
+	if strings.TrimSpace(accessToken) != "" {
+		// Verify audience via tokeninfo when GOOGLE_CLIENT_ID is configured
+		if expectedClientID != "" {
+			tiResp, err := client.Get("https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=" + url.QueryEscape(accessToken))
+			if err != nil {
+				return nil, errors.New("failed to verify Google access token")
+			}
+			defer tiResp.Body.Close()
+			if tiResp.StatusCode != http.StatusOK {
+				return nil, errors.New("invalid or expired Google access token")
+			}
+			var ti struct {
+				Aud string `json:"aud"`
+				Azp string `json:"azp"`
+			}
+			if err := json.NewDecoder(tiResp.Body).Decode(&ti); err != nil {
+				return nil, errors.New("failed to parse Google tokeninfo")
+			}
+			if ti.Aud != expectedClientID && ti.Azp != expectedClientID {
+				return nil, errors.New("Google token audience mismatch")
+			}
+		}
+
+		req, err := http.NewRequest(http.MethodGet, "https://www.googleapis.com/oauth2/v3/userinfo", nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", "Bearer "+accessToken)
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, errors.New("failed to fetch Google user profile")
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, errors.New("Google account verification failed")
+		}
+		var info googleUserInfo
+		if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+			return nil, errors.New("failed to decode Google user profile")
+		}
+		if info.Email == "" || !isEmailVerified(info.EmailVerified) {
+			return nil, errors.New("Google account email is not verified")
+		}
+		return &info, nil
+	}
+
+	if strings.TrimSpace(idToken) != "" {
+		resp, err := client.Get("https://oauth2.googleapis.com/tokeninfo?id_token=" + url.QueryEscape(idToken))
+		if err != nil {
+			return nil, errors.New("failed to verify Google ID token")
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, errors.New("invalid or expired Google ID token")
+		}
+		var info googleUserInfo
+		if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+			return nil, errors.New("failed to decode Google ID token")
+		}
+		if expectedClientID != "" && info.Aud != expectedClientID {
+			return nil, errors.New("Google ID token audience mismatch")
+		}
+		if info.Email == "" || !isEmailVerified(info.EmailVerified) {
+			return nil, errors.New("Google account email is not verified")
+		}
+		return &info, nil
+	}
+
+	return nil, errors.New("missing Google token")
+}
+
+func (h *AuthHandler) GoogleLogin(c *gin.Context) {
+	var req GoogleLoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := verifyRecaptchaV2(req.RecaptchaToken, c.ClientIP()); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	info, err := verifyGoogleAccountToken(req.AccessToken, req.IDToken)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+
+	firstName := info.GivenName
+	lastName := info.FamilyName
+	if firstName == "" && info.Name != "" {
+		parts := strings.Fields(info.Name)
+		firstName = parts[0]
+		if len(parts) > 1 {
+			lastName = strings.Join(parts[1:], " ")
+		}
+	}
+
+	token, user, err := h.authService.LoginWithGoogle(info.Email, firstName, lastName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to sign in with Google account", "details": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"token": token,
+		"user": gin.H{
+			"id":         user.ID,
+			"first_name": user.FirstName,
+			"last_name":  user.LastName,
+			"email":      user.Email,
+			"role_id":    user.RoleID,
+			"picture":    info.Picture,
 		},
 	})
 }

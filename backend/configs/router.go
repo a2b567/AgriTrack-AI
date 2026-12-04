@@ -99,8 +99,10 @@ func NewRouter(serveStatic bool) *gin.Engine {
 
 		authRoutes := v1.Group("/auth")
 		{
+			authRoutes.GET("/config", authHandler.GetAuthConfig)
 			authRoutes.POST("/register", authHandler.Register)
 			authRoutes.POST("/login", authHandler.Login)
+			authRoutes.POST("/google", authHandler.GoogleLogin)
 		}
 
 		// Analytics Routes
