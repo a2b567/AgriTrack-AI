@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,9 +44,17 @@ type LoginRequest struct {
 }
 
 type GoogleLoginRequest struct {
-	AccessToken    string `json:"access_token"`
-	IDToken        string `json:"id_token"`
-	RecaptchaToken string `json:"recaptcha_token"`
+	AccessToken     string `json:"access_token"`
+	IDToken         string `json:"id_token"`
+	FirebaseIDToken string `json:"firebase_id_token"`
+	RecaptchaToken  string `json:"recaptcha_token"`
+}
+
+type firebasePublicConfig struct {
+	APIKey     string `json:"api_key"`
+	AuthDomain string `json:"auth_domain"`
+	ProjectID  string `json:"project_id"`
+	AppID      string `json:"app_id"`
 }
 
 func getGoogleClientID() string {
@@ -53,6 +62,21 @@ func getGoogleClientID() string {
 		return id
 	}
 	return strings.TrimSpace(os.Getenv("VITE_GOOGLE_CLIENT_ID"))
+}
+
+func getFirebaseConfig() firebasePublicConfig {
+	readEnv := func(primary, fallback string) string {
+		if v := strings.TrimSpace(os.Getenv(primary)); v != "" {
+			return v
+		}
+		return strings.TrimSpace(os.Getenv(fallback))
+	}
+	return firebasePublicConfig{
+		APIKey:     readEnv("FIREBASE_API_KEY", "VITE_FIREBASE_API_KEY"),
+		AuthDomain: readEnv("FIREBASE_AUTH_DOMAIN", "VITE_FIREBASE_AUTH_DOMAIN"),
+		ProjectID:  readEnv("FIREBASE_PROJECT_ID", "VITE_FIREBASE_PROJECT_ID"),
+		AppID:      readEnv("FIREBASE_APP_ID", "VITE_FIREBASE_APP_ID"),
+	}
 }
 
 func getRecaptchaKeys() (siteKey string, secretKey string, isTestKey bool) {
@@ -119,11 +143,15 @@ func verifyRecaptchaV2(token, remoteIP string) error {
 // GetAuthConfig exposes public client IDs and site keys to the frontend at runtime
 func (h *AuthHandler) GetAuthConfig(c *gin.Context) {
 	googleClientID := getGoogleClientID()
+	fb := getFirebaseConfig()
+	firebaseEnabled := fb.APIKey != "" && fb.AuthDomain != "" && fb.ProjectID != ""
 	siteKey, _, isTestKey := getRecaptchaKeys()
 
 	c.JSON(http.StatusOK, gin.H{
 		"google_client_id":      googleClientID,
-		"google_enabled":        googleClientID != "",
+		"google_enabled":        googleClientID != "" || firebaseEnabled,
+		"firebase_enabled":      firebaseEnabled,
+		"firebase_config":       fb,
 		"recaptcha_site_key":    siteKey,
 		"recaptcha_is_test_key": isTestKey,
 	})
@@ -202,31 +230,119 @@ func isEmailVerified(v any) bool {
 	}
 }
 
-func verifyGoogleAccountToken(accessToken, idToken string) (*googleUserInfo, error) {
+func verifyFirebaseGoogleToken(client *http.Client, firebaseIDToken string) (*googleUserInfo, error) {
+	fb := getFirebaseConfig()
+	if fb.APIKey == "" {
+		return nil, errors.New("Firebase authentication is not configured on the server")
+	}
+
+	payload, err := json.Marshal(map[string]string{
+		"idToken": strings.TrimSpace(firebaseIDToken),
+	})
+	if err != nil {
+		return nil, errors.New("failed to encode Firebase token request")
+	}
+
+	endpoint := "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + url.QueryEscape(fb.APIKey)
+	resp, err := client.Post(endpoint, "application/json", bytes.NewReader(payload))
+	if err != nil {
+		return nil, errors.New("failed to verify Google sign-in token with Firebase")
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New("invalid or expired Google sign-in session. Please try again.")
+	}
+
+	var lookup struct {
+		Users []struct {
+			LocalID          string `json:"localId"`
+			Email            string `json:"email"`
+			EmailVerified    bool   `json:"emailVerified"`
+			DisplayName      string `json:"displayName"`
+			PhotoURL         string `json:"photoUrl"`
+			Disabled         bool   `json:"disabled"`
+			ProviderUserInfo []struct {
+				ProviderID  string `json:"providerId"`
+				DisplayName string `json:"displayName"`
+				PhotoURL    string `json:"photoUrl"`
+				Email       string `json:"email"`
+			} `json:"providerUserInfo"`
+		} `json:"users"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&lookup); err != nil || len(lookup.Users) == 0 {
+		return nil, errors.New("failed to decode verified Google account")
+	}
+
+	u := lookup.Users[0]
+	if u.Disabled {
+		return nil, errors.New("this Google account is disabled")
+	}
+
+	hasGoogleProvider := false
+	displayName := u.DisplayName
+	photoURL := u.PhotoURL
+	email := u.Email
+	for _, p := range u.ProviderUserInfo {
+		if p.ProviderID == "google.com" {
+			hasGoogleProvider = true
+			if displayName == "" {
+				displayName = p.DisplayName
+			}
+			if photoURL == "" {
+				photoURL = p.PhotoURL
+			}
+			if email == "" {
+				email = p.Email
+			}
+		}
+	}
+	if !hasGoogleProvider {
+		return nil, errors.New("sign-in token is not associated with a Google account")
+	}
+	if email == "" || !u.EmailVerified {
+		return nil, errors.New("Google account email is not verified")
+	}
+
+	return &googleUserInfo{
+		Sub:           u.LocalID,
+		Email:         email,
+		EmailVerified: u.EmailVerified,
+		Name:          displayName,
+		Picture:       photoURL,
+	}, nil
+}
+
+func verifyGoogleAccountToken(accessToken, idToken, firebaseIDToken string) (*googleUserInfo, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
+
+	if strings.TrimSpace(firebaseIDToken) != "" {
+		return verifyFirebaseGoogleToken(client, firebaseIDToken)
+	}
+
 	expectedClientID := getGoogleClientID()
+	if expectedClientID == "" {
+		return nil, errors.New("Google OAuth client is not configured on the server")
+	}
 
 	if strings.TrimSpace(accessToken) != "" {
-		// Verify audience via tokeninfo when GOOGLE_CLIENT_ID is configured
-		if expectedClientID != "" {
-			tiResp, err := client.Get("https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=" + url.QueryEscape(accessToken))
-			if err != nil {
-				return nil, errors.New("failed to verify Google access token")
-			}
-			defer tiResp.Body.Close()
-			if tiResp.StatusCode != http.StatusOK {
-				return nil, errors.New("invalid or expired Google access token")
-			}
-			var ti struct {
-				Aud string `json:"aud"`
-				Azp string `json:"azp"`
-			}
-			if err := json.NewDecoder(tiResp.Body).Decode(&ti); err != nil {
-				return nil, errors.New("failed to parse Google tokeninfo")
-			}
-			if ti.Aud != expectedClientID && ti.Azp != expectedClientID {
-				return nil, errors.New("Google token audience mismatch")
-			}
+		tiResp, err := client.Get("https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=" + url.QueryEscape(accessToken))
+		if err != nil {
+			return nil, errors.New("failed to verify Google access token")
+		}
+		defer tiResp.Body.Close()
+		if tiResp.StatusCode != http.StatusOK {
+			return nil, errors.New("invalid or expired Google access token")
+		}
+		var ti struct {
+			Aud string `json:"aud"`
+			Azp string `json:"azp"`
+		}
+		if err := json.NewDecoder(tiResp.Body).Decode(&ti); err != nil {
+			return nil, errors.New("failed to parse Google tokeninfo")
+		}
+		if ti.Aud != expectedClientID && ti.Azp != expectedClientID {
+			return nil, errors.New("Google token audience mismatch")
 		}
 
 		req, err := http.NewRequest(http.MethodGet, "https://www.googleapis.com/oauth2/v3/userinfo", nil)
@@ -265,7 +381,7 @@ func verifyGoogleAccountToken(accessToken, idToken string) (*googleUserInfo, err
 		if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
 			return nil, errors.New("failed to decode Google ID token")
 		}
-		if expectedClientID != "" && info.Aud != expectedClientID {
+		if info.Aud != expectedClientID {
 			return nil, errors.New("Google ID token audience mismatch")
 		}
 		if info.Email == "" || !isEmailVerified(info.EmailVerified) {
@@ -289,7 +405,7 @@ func (h *AuthHandler) GoogleLogin(c *gin.Context) {
 		return
 	}
 
-	info, err := verifyGoogleAccountToken(req.AccessToken, req.IDToken)
+	info, err := verifyGoogleAccountToken(req.AccessToken, req.IDToken, req.FirebaseIDToken)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 		return

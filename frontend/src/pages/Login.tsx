@@ -3,6 +3,8 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { useNavigate } from "react-router-dom"
+import { initializeApp, getApps } from "firebase/app"
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth"
 import api from "@/services/api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -63,11 +65,37 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>
 
+interface FirebasePublicConfig {
+  api_key: string
+  auth_domain: string
+  project_id: string
+  app_id: string
+}
+
 interface AuthConfig {
   google_client_id: string
   google_enabled: boolean
+  firebase_enabled: boolean
+  firebase_config?: FirebasePublicConfig
   recaptcha_site_key: string
   recaptcha_is_test_key: boolean
+}
+
+function getFirebaseAuthInstance(cfg: FirebasePublicConfig) {
+  const appName = "agritrack-google-auth"
+  const existing = getApps().find((a) => a.name === appName)
+  const app =
+    existing ||
+    initializeApp(
+      {
+        apiKey: cfg.api_key,
+        authDomain: cfg.auth_domain,
+        projectId: cfg.project_id,
+        appId: cfg.app_id,
+      },
+      appName
+    )
+  return getAuth(app)
 }
 
 function loadExternalScript(src: string, id: string): Promise<void> {
@@ -126,9 +154,23 @@ export default function Login() {
   const [isAuthenticating, setIsAuthenticating] = useState(false)
 
   // Runtime config from /api/v1/auth/config
+  const [configLoaded, setConfigLoaded] = useState(false)
   const [authConfig, setAuthConfig] = useState<AuthConfig>({
     google_client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
-    google_enabled: Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID),
+    google_enabled: Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID || import.meta.env.VITE_FIREBASE_API_KEY),
+    firebase_enabled: Boolean(
+      import.meta.env.VITE_FIREBASE_API_KEY &&
+        import.meta.env.VITE_FIREBASE_AUTH_DOMAIN &&
+        import.meta.env.VITE_FIREBASE_PROJECT_ID
+    ),
+    firebase_config: import.meta.env.VITE_FIREBASE_API_KEY
+      ? {
+          api_key: import.meta.env.VITE_FIREBASE_API_KEY || "",
+          auth_domain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "",
+          project_id: import.meta.env.VITE_FIREBASE_PROJECT_ID || "",
+          app_id: import.meta.env.VITE_FIREBASE_APP_ID || "",
+        }
+      : undefined,
     recaptcha_site_key: import.meta.env.VITE_RECAPTCHA_SITE_KEY || DEFAULT_RECAPTCHA_TEST_SITE_KEY,
     recaptcha_is_test_key: !import.meta.env.VITE_RECAPTCHA_SITE_KEY,
   })
@@ -160,16 +202,39 @@ export default function Login() {
       .get("/auth/config")
       .then((res) => {
         if (!active || !res.data) return
+        const fbCfg: FirebasePublicConfig | undefined =
+          res.data.firebase_config && res.data.firebase_config.api_key
+            ? {
+                api_key: res.data.firebase_config.api_key,
+                auth_domain: res.data.firebase_config.auth_domain,
+                project_id: res.data.firebase_config.project_id,
+                app_id: res.data.firebase_config.app_id || "",
+              }
+            : undefined
+        const fbEnabled = Boolean(res.data.firebase_enabled && fbCfg?.api_key)
         setAuthConfig({
           google_client_id: res.data.google_client_id || import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
-          google_enabled: Boolean(res.data.google_enabled || import.meta.env.VITE_GOOGLE_CLIENT_ID),
+          google_enabled: Boolean(res.data.google_enabled || fbEnabled || import.meta.env.VITE_GOOGLE_CLIENT_ID),
+          firebase_enabled: fbEnabled,
+          firebase_config: fbCfg,
           recaptcha_site_key:
             res.data.recaptcha_site_key || import.meta.env.VITE_RECAPTCHA_SITE_KEY || DEFAULT_RECAPTCHA_TEST_SITE_KEY,
           recaptcha_is_test_key: Boolean(res.data.recaptcha_is_test_key),
         })
+        if (fbEnabled && fbCfg) {
+          // Pre-initialize Firebase Auth app cleanly so popup click is 100% synchronous
+          try {
+            getFirebaseAuthInstance(fbCfg)
+          } catch {
+            // Ignore preload errors; handled on user click
+          }
+        }
       })
       .catch(() => {
         // Fallback to default config silently
+      })
+      .finally(() => {
+        if (active) setConfigLoaded(true)
       })
 
     loadExternalScript("https://www.google.com/recaptcha/api.js?render=explicit", "google-recaptcha-v2-script").catch(
@@ -329,6 +394,72 @@ export default function Login() {
       return
     }
 
+    if (!configLoaded && !authConfig.firebase_enabled && !authConfig.google_client_id) {
+      setCaptchaError("Naglo-load pa ang Google Sign-In configuration. Pakisubukan muli pagkalipas ng 1 segundo.")
+      return
+    }
+
+    // Path A: Isolated Firebase Google Sign-In (agritrack-ai-2026)
+    if (authConfig.firebase_enabled && authConfig.firebase_config?.api_key) {
+      setCaptchaError(null)
+      setGoogleSetupHint(false)
+      setIsAuthenticating(true)
+
+      try {
+        const fbAuth = getFirebaseAuthInstance(authConfig.firebase_config)
+        const provider = new GoogleAuthProvider()
+        provider.addScope("email")
+        provider.addScope("profile")
+        provider.setCustomParameters({ prompt: "select_account" })
+
+        // Must be invoked synchronously inside the click handler to avoid browser popup blockers
+        signInWithPopup(fbAuth, provider)
+          .then(async (result) => {
+            try {
+              const firebaseIdToken = await result.user.getIdToken()
+              const response = await api.post("/auth/google", {
+                firebase_id_token: firebaseIdToken,
+                recaptcha_token: captchaToken,
+              })
+              localStorage.setItem("token", response.data.token)
+              localStorage.setItem("user", JSON.stringify(response.data.user))
+              signOut(fbAuth).catch(() => {})
+              setShowCaptchaModal(false)
+              navigate("/dashboard")
+            } catch (err: any) {
+              console.error("Google sign-in backend verification failed", err)
+              const msg = err.response?.data?.error || "Failed to sign in with Google account."
+              setAuthError(msg)
+              setShowCaptchaModal(false)
+            } finally {
+              setIsAuthenticating(false)
+            }
+          })
+          .catch((err: any) => {
+            console.error("Firebase Google popup error:", err)
+            setIsAuthenticating(false)
+            const code = err?.code || ""
+            if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+              setCaptchaError("Isinara ang Google Sign-In popup bago matapos. Pakisubukang muli.")
+            } else if (code === "auth/popup-blocked") {
+              setCaptchaError("Na-block ng browser ang Google popup. Paki-allow ang popups para sa site na ito at subukang muli.")
+            } else if (code === "auth/unauthorized-domain") {
+              setCaptchaError(
+                "Hindi pa authorized ang domain na ito sa Firebase Auth. Idagdag ang domain sa Firebase Console -> Authentication -> Settings -> Authorized domains."
+              )
+            } else {
+              setCaptchaError(err?.message || "Hindi matapos ang Google Sign-In. Pakisubukang muli.")
+            }
+          })
+      } catch (err) {
+        console.error("Firebase init error:", err)
+        setIsAuthenticating(false)
+        setCaptchaError("Hindi ma-initialize ang Google Sign-In. Pakisubukang i-refresh ang pahina.")
+      }
+      return
+    }
+
+    // Path B: Direct Google Identity Services OAuth Client ID fallback
     const clientId = authConfig.google_client_id
     if (!clientId) {
       setGoogleSetupHint(true)
