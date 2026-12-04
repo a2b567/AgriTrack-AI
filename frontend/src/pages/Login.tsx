@@ -81,6 +81,14 @@ interface AuthConfig {
   recaptcha_is_test_key: boolean
 }
 
+interface PendingGoogleAuth {
+  firebaseIdToken?: string
+  accessToken?: string
+  email?: string
+  name?: string
+  picture?: string
+}
+
 function getFirebaseAuthInstance(cfg: FirebasePublicConfig) {
   const appName = "agritrack-google-auth"
   const existing = getApps().find((a) => a.name === appName)
@@ -175,17 +183,19 @@ export default function Login() {
     recaptcha_is_test_key: !import.meta.env.VITE_RECAPTCHA_SITE_KEY,
   })
 
-  // reCAPTCHA v2 Popup Modal State
+  // reCAPTCHA v2 Popup Modal State (Popup 2 — strictly separate from Google Account popup)
+  const [isGooglePopupOpen, setIsGooglePopupOpen] = useState(false)
   const [showCaptchaModal, setShowCaptchaModal] = useState(false)
   const [pendingAction, setPendingAction] = useState<"email" | "google" | null>(null)
   const [pendingCredentials, setPendingCredentials] = useState<LoginFormValues | null>(null)
+  const [pendingGoogleAuth, setPendingGoogleAuth] = useState<PendingGoogleAuth | null>(null)
   const [captchaToken, setCaptchaToken] = useState<string>("")
   const [captchaLoading, setCaptchaLoading] = useState<boolean>(false)
   const [captchaError, setCaptchaError] = useState<string | null>(null)
-  const [googleSetupHint, setGoogleSetupHint] = useState<boolean>(false)
 
   const captchaContainerRef = useRef<HTMLDivElement | null>(null)
   const captchaWidgetIdRef = useRef<number | null>(null)
+  const submittingCaptchaRef = useRef<boolean>(false)
 
   const {
     register,
@@ -249,6 +259,8 @@ export default function Login() {
 
   const completeEmailLogin = useCallback(
     async (creds: LoginFormValues, token: string) => {
+      if (submittingCaptchaRef.current) return
+      submittingCaptchaRef.current = true
       setIsAuthenticating(true)
       setAuthError(null)
       setCaptchaError(null)
@@ -272,23 +284,63 @@ export default function Login() {
         setAuthError(msg)
         setShowCaptchaModal(false)
       } finally {
+        submittingCaptchaRef.current = false
         setIsAuthenticating(false)
       }
     },
     [navigate]
   )
 
+  const completeGoogleLogin = useCallback(
+    async (googleAuth: PendingGoogleAuth, token: string) => {
+      if (submittingCaptchaRef.current) return
+      submittingCaptchaRef.current = true
+      setIsAuthenticating(true)
+      setAuthError(null)
+      setCaptchaError(null)
+      try {
+        const response = await api.post("/auth/google", {
+          firebase_id_token: googleAuth.firebaseIdToken || undefined,
+          access_token: googleAuth.accessToken || undefined,
+          recaptcha_token: token,
+        })
+        localStorage.setItem("token", response.data.token)
+        localStorage.setItem("user", JSON.stringify(response.data.user))
+        if (authConfig.firebase_enabled && authConfig.firebase_config?.api_key) {
+          try {
+            signOut(getFirebaseAuthInstance(authConfig.firebase_config)).catch(() => {})
+          } catch {
+            // Ignore cleanup error
+          }
+        }
+        setShowCaptchaModal(false)
+        setPendingGoogleAuth(null)
+        navigate("/dashboard")
+      } catch (err: any) {
+        console.error("Google sign-in backend verification failed", err)
+        const msg = err.response?.data?.error || "Failed to sign in with Google account."
+        setAuthError(msg)
+        setShowCaptchaModal(false)
+        setPendingGoogleAuth(null)
+      } finally {
+        submittingCaptchaRef.current = false
+        setIsAuthenticating(false)
+      }
+    },
+    [authConfig.firebase_config, authConfig.firebase_enabled, navigate]
+  )
+
   // Render Google reCAPTCHA v2 Checkbox widget whenever the popup modal opens
   useEffect(() => {
     if (!showCaptchaModal) {
       captchaWidgetIdRef.current = null
+      submittingCaptchaRef.current = false
       return
     }
 
     let cancelled = false
     setCaptchaToken("")
     setCaptchaError(null)
-    setGoogleSetupHint(false)
     setCaptchaLoading(true)
 
     const mountWidget = () => {
@@ -311,11 +363,17 @@ export default function Login() {
               if (cancelled) return
               setCaptchaToken(token)
               setCaptchaError(null)
-              // For Email/Password login, proceed automatically once verified!
+              // Automatically complete login once reCAPTCHA v2 is verified!
               if (pendingAction === "email" && pendingCredentials) {
                 setTimeout(() => {
                   if (!cancelled) {
                     completeEmailLogin(pendingCredentials, token)
+                  }
+                }, 350)
+              } else if (pendingAction === "google" && pendingGoogleAuth) {
+                setTimeout(() => {
+                  if (!cancelled) {
+                    completeGoogleLogin(pendingGoogleAuth, token)
                   }
                 }, 350)
               }
@@ -369,42 +427,37 @@ export default function Login() {
     return () => {
       cancelled = true
     }
-  }, [showCaptchaModal, authConfig.recaptcha_site_key, pendingAction, pendingCredentials, completeEmailLogin])
+  }, [
+    showCaptchaModal,
+    authConfig.recaptcha_site_key,
+    pendingAction,
+    pendingCredentials,
+    pendingGoogleAuth,
+    completeEmailLogin,
+    completeGoogleLogin,
+  ])
 
-  // Step 1 (Email Login): Validate fields -> open reCAPTCHA v2 popup
+  // Step 1 (Email Login): Validate fields -> open separate reCAPTCHA v2 popup
   const onSubmit = (data: LoginFormValues) => {
     setAuthError(null)
+    setPendingGoogleAuth(null)
     setPendingCredentials(data)
     setPendingAction("email")
     setShowCaptchaModal(true)
   }
 
-  // Step 1 (Google Account): Open reCAPTCHA v2 popup first
+  // Step 1 (Google Account): Open Google Account Picker popup FIRST, then open separate reCAPTCHA v2 popup in Step 2
   const handleStartGoogleLogin = () => {
     setAuthError(null)
-    setPendingCredentials(null)
-    setPendingAction("google")
-    setShowCaptchaModal(true)
-  }
-
-  // Step 2 (Google Account - synchronous user click after reCAPTCHA v2 verified so popup isn't blocked!)
-  const handleTriggerGoogleAccountPicker = () => {
-    if (!captchaToken) {
-      setCaptchaError("Pakikumpleto muna ang reCAPTCHA v2 ('I'm not a robot') bago magpatuloy.")
-      return
-    }
 
     if (!configLoaded && !authConfig.firebase_enabled && !authConfig.google_client_id) {
-      setCaptchaError("Naglo-load pa ang Google Sign-In configuration. Pakisubukan muli pagkalipas ng 1 segundo.")
+      setAuthError("Naglo-load pa ang Google Sign-In configuration. Pakisubukan muli pagkalipas ng 1 segundo.")
       return
     }
 
     // Path A: Isolated Firebase Google Sign-In (agritrack-ai-2026)
     if (authConfig.firebase_enabled && authConfig.firebase_config?.api_key) {
-      setCaptchaError(null)
-      setGoogleSetupHint(false)
-      setIsAuthenticating(true)
-
+      setIsGooglePopupOpen(true)
       try {
         const fbAuth = getFirebaseAuthInstance(authConfig.firebase_config)
         const provider = new GoogleAuthProvider()
@@ -412,49 +465,50 @@ export default function Login() {
         provider.addScope("profile")
         provider.setCustomParameters({ prompt: "select_account" })
 
-        // Must be invoked synchronously inside the click handler to avoid browser popup blockers
+        // Invoked synchronously on button click so browser never blocks the Google Account popup
         signInWithPopup(fbAuth, provider)
           .then(async (result) => {
             try {
               const firebaseIdToken = await result.user.getIdToken()
-              const response = await api.post("/auth/google", {
-                firebase_id_token: firebaseIdToken,
-                recaptcha_token: captchaToken,
+              setIsGooglePopupOpen(false)
+              setPendingCredentials(null)
+              setPendingGoogleAuth({
+                firebaseIdToken,
+                email: result.user.email || "",
+                name: result.user.displayName || "",
+                picture: result.user.photoURL || "",
               })
-              localStorage.setItem("token", response.data.token)
-              localStorage.setItem("user", JSON.stringify(response.data.user))
-              signOut(fbAuth).catch(() => {})
-              setShowCaptchaModal(false)
-              navigate("/dashboard")
-            } catch (err: any) {
-              console.error("Google sign-in backend verification failed", err)
-              const msg = err.response?.data?.error || "Failed to sign in with Google account."
-              setAuthError(msg)
-              setShowCaptchaModal(false)
-            } finally {
-              setIsAuthenticating(false)
+              setPendingAction("google")
+              // Step 2: Open separate Security Verification (reCAPTCHA v2) popup
+              setShowCaptchaModal(true)
+            } catch (err) {
+              console.error("Failed to read Firebase ID token:", err)
+              setIsGooglePopupOpen(false)
+              setAuthError("Hindi makuha ang Google session token. Pakisubukang muli.")
             }
           })
           .catch((err: any) => {
             console.error("Firebase Google popup error:", err)
-            setIsAuthenticating(false)
+            setIsGooglePopupOpen(false)
             const code = err?.code || ""
             if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-              setCaptchaError("Isinara ang Google Sign-In popup bago matapos. Pakisubukang muli.")
+              setAuthError("Isinara ang Google Account popup bago matapos. Pakisubukang muli.")
             } else if (code === "auth/popup-blocked") {
-              setCaptchaError("Na-block ng browser ang Google popup. Paki-allow ang popups para sa site na ito at subukang muli.")
+              setAuthError(
+                "Na-block ng browser ang Google popup. Paki-allow ang popups para sa site na ito at subukang muli."
+              )
             } else if (code === "auth/unauthorized-domain") {
-              setCaptchaError(
-                "Hindi pa authorized ang domain na ito sa Firebase Auth. Idagdag ang domain sa Firebase Console -> Authentication -> Settings -> Authorized domains."
+              setAuthError(
+                "Hindi pa authorized ang domain na ito sa Firebase Auth. Idagdag ang domain sa Firebase Console."
               )
             } else {
-              setCaptchaError(err?.message || "Hindi matapos ang Google Sign-In. Pakisubukang muli.")
+              setAuthError(err?.message || "Hindi matapos ang Google Sign-In. Pakisubukang muli.")
             }
           })
       } catch (err) {
         console.error("Firebase init error:", err)
-        setIsAuthenticating(false)
-        setCaptchaError("Hindi ma-initialize ang Google Sign-In. Pakisubukang i-refresh ang pahina.")
+        setIsGooglePopupOpen(false)
+        setAuthError("Hindi ma-initialize ang Google Sign-In. Pakisubukang i-refresh ang pahina.")
       }
       return
     }
@@ -462,69 +516,60 @@ export default function Login() {
     // Path B: Direct Google Identity Services OAuth Client ID fallback
     const clientId = authConfig.google_client_id
     if (!clientId) {
-      setGoogleSetupHint(true)
+      setAuthError("Hindi pa naka-configure ang Google Sign-In sa server. Paki-refresh o makipag-ugnayan sa admin.")
       return
     }
 
     const oauth2 = window.google?.accounts?.oauth2
     if (!oauth2) {
-      setCaptchaError("Naglo-load pa ang Google Sign-In. Pakisubukan muli pagkalipas ng 2 segundo.")
+      setAuthError("Naglo-load pa ang Google Sign-In. Pakisubukan muli pagkalipas ng 2 segundo.")
       loadExternalScript("https://accounts.google.com/gsi/client", "google-gsi-client-script").catch(() => {})
       return
     }
 
-    setCaptchaError(null)
-    setIsAuthenticating(true)
-
+    setIsGooglePopupOpen(true)
     try {
       const tokenClient = oauth2.initTokenClient({
         client_id: clientId,
         scope: "openid email profile",
-        callback: async (tokenResponse) => {
+        callback: (tokenResponse) => {
+          setIsGooglePopupOpen(false)
           if (tokenResponse.error || !tokenResponse.access_token) {
-            setIsAuthenticating(false)
-            setCaptchaError(tokenResponse.error_description || "Kinansela o hindi natapos ang Google Sign-In.")
+            setAuthError(tokenResponse.error_description || "Kinansela o hindi natapos ang Google Sign-In.")
             return
           }
-
-          try {
-            const response = await api.post("/auth/google", {
-              access_token: tokenResponse.access_token,
-              recaptcha_token: captchaToken,
-            })
-            localStorage.setItem("token", response.data.token)
-            localStorage.setItem("user", JSON.stringify(response.data.user))
-            setShowCaptchaModal(false)
-            navigate("/dashboard")
-          } catch (err: any) {
-            console.error("Google sign-in backend verification failed", err)
-            const msg = err.response?.data?.error || "Failed to sign in with Google account."
-            setAuthError(msg)
-            setShowCaptchaModal(false)
-          } finally {
-            setIsAuthenticating(false)
-          }
+          setPendingCredentials(null)
+          setPendingGoogleAuth({ accessToken: tokenResponse.access_token })
+          setPendingAction("google")
+          setShowCaptchaModal(true)
         },
         error_callback: () => {
-          setIsAuthenticating(false)
-          setCaptchaError("Isinara o na-block ang Google Sign-In popup. Pakisubukang muli.")
+          setIsGooglePopupOpen(false)
+          setAuthError("Isinara o na-block ang Google Sign-In popup. Pakisubukang muli.")
         },
       })
 
       tokenClient.requestAccessToken({ prompt: "select_account" })
     } catch (err) {
       console.error("Google OAuth init error:", err)
-      setIsAuthenticating(false)
-      setCaptchaError("Hindi mabuksan ang Google Sign-In popup. Pakisuri ang GOOGLE_CLIENT_ID configuration.")
+      setIsGooglePopupOpen(false)
+      setAuthError("Hindi mabuksan ang Google Sign-In popup. Pakisubukang muli.")
     }
   }
 
   const handleCloseCaptchaModal = () => {
     if (isAuthenticating) return
+    if (pendingAction === "google" && authConfig.firebase_enabled && authConfig.firebase_config?.api_key) {
+      try {
+        signOut(getFirebaseAuthInstance(authConfig.firebase_config)).catch(() => {})
+      } catch {
+        // Ignore cleanup error
+      }
+    }
     setShowCaptchaModal(false)
+    setPendingGoogleAuth(null)
     setCaptchaToken("")
     setCaptchaError(null)
-    setGoogleSetupHint(false)
   }
 
   return (
@@ -620,7 +665,7 @@ export default function Login() {
           <Button
             type="submit"
             className="w-full h-12 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-300 hover:shadow-emerald-500/40 hover:-translate-y-0.5 group mt-2"
-            disabled={isAuthenticating}
+            disabled={isAuthenticating || isGooglePopupOpen}
           >
             {isAuthenticating ? (
               <>
@@ -644,15 +689,24 @@ export default function Login() {
           <div className="flex-grow border-t border-white/15" />
         </div>
 
-        {/* Continue with Google Button */}
+        {/* Continue with Google Button (Step 1: opens Google Account popup directly) */}
         <Button
           type="button"
           onClick={handleStartGoogleLogin}
-          disabled={isAuthenticating}
+          disabled={isAuthenticating || isGooglePopupOpen}
           className="w-full h-12 bg-white hover:bg-slate-100 text-slate-800 font-bold rounded-xl shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-3 border border-white/40"
         >
-          <GoogleLogo className="h-5 w-5 shrink-0" />
-          <span>Continue with Google</span>
+          {isGooglePopupOpen ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin text-emerald-600 shrink-0" />
+              <span>Opening Google Account...</span>
+            </>
+          ) : (
+            <>
+              <GoogleLogo className="h-5 w-5 shrink-0" />
+              <span>Continue with Google</span>
+            </>
+          )}
         </Button>
 
         {/* Security indicator */}
@@ -692,16 +746,39 @@ export default function Login() {
                 <h2 className="text-lg font-extrabold tracking-tight text-white">Security Verification</h2>
                 <p className="text-xs text-slate-400">
                   {pendingAction === "google"
-                    ? "Google reCAPTCHA v2 • Continue with Google Account"
+                    ? "Google reCAPTCHA v2 • Step 2 of 2"
                     : "Google reCAPTCHA v2 • Sign in Verification"}
                 </p>
               </div>
             </div>
 
+            {/* Compact Selected Google Account Pill (when coming from Step 1 Google popup) */}
+            {pendingAction === "google" && pendingGoogleAuth?.email && (
+              <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-3">
+                {pendingGoogleAuth.picture ? (
+                  <img
+                    src={pendingGoogleAuth.picture}
+                    alt={pendingGoogleAuth.name || "Google account"}
+                    referrerPolicy="no-referrer"
+                    className="h-8 w-8 rounded-full object-cover border border-emerald-500/40 shrink-0"
+                  />
+                ) : (
+                  <div className="h-8 w-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xs font-bold text-emerald-300 shrink-0">
+                    {(pendingGoogleAuth.name || pendingGoogleAuth.email).charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  {pendingGoogleAuth.name && (
+                    <p className="text-xs font-bold text-white truncate">{pendingGoogleAuth.name}</p>
+                  )}
+                  <p className="text-[11px] text-slate-400 truncate">{pendingGoogleAuth.email}</p>
+                </div>
+                <GoogleLogo className="h-4 w-4 shrink-0" />
+              </div>
+            )}
+
             <p className="text-xs sm:text-sm text-slate-300 mb-5 leading-relaxed">
-              {pendingAction === "google"
-                ? "I-check muna ang kahon na 'I'm not a robot' sa ibaba bago pumili ng iyong Google Account."
-                : "Pakikumpleto ang 'I'm not a robot' verification sa ibaba upang ligtas na makapag-sign in."}
+              Pakikumpleto ang 'I'm not a robot' verification sa ibaba upang ligtas na makapag-sign in sa AgriTrack AI.
             </p>
 
             {/* reCAPTCHA v2 Widget Container */}
@@ -720,7 +797,7 @@ export default function Login() {
               <div className="mb-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2 animate-in fade-in duration-150">
                 <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
                 <span>
-                  {pendingAction === "email" && isAuthenticating
+                  {isAuthenticating
                     ? "Verified! Signing you into AgriTrack AI..."
                     : "reCAPTCHA v2 Verified! Maaari ka nang magpatuloy."}
                 </span>
@@ -732,25 +809,6 @@ export default function Login() {
               <div className="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
                 <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
                 <span>{captchaError}</span>
-              </div>
-            )}
-
-            {/* Helpful Setup Card if GOOGLE_CLIENT_ID is not yet set in Vercel */}
-            {googleSetupHint && (
-              <div className="mb-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs space-y-1.5 leading-relaxed">
-                <p className="font-bold text-amber-300">Kailangan pa ng Google OAuth Client ID sa Server:</p>
-                <p>
-                  1. Gumawa ng OAuth 2.0 Web Client ID sa <strong>Google Cloud Console</strong> at idagdag ang{" "}
-                  <code className="px-1 py-0.5 rounded bg-slate-800 text-emerald-300">
-                    https://agritrack-ai.vercel.app
-                  </code>{" "}
-                  sa <em>Authorized JavaScript origins</em>.
-                </p>
-                <p>
-                  2. Idagdag ang environment variable na{" "}
-                  <code className="px-1 py-0.5 rounded bg-slate-800 text-emerald-300">GOOGLE_CLIENT_ID</code> sa Vercel
-                  Project Settings at i-redeploy.
-                </p>
               </div>
             )}
 
@@ -766,43 +824,27 @@ export default function Login() {
                 Cancel
               </Button>
 
-              {pendingAction === "google" ? (
-                <Button
-                  type="button"
-                  onClick={handleTriggerGoogleAccountPicker}
-                  disabled={!captchaToken || isAuthenticating}
-                  className="bg-white hover:bg-slate-100 text-slate-900 font-bold rounded-xl px-4 flex items-center gap-2 disabled:opacity-40"
-                >
-                  {isAuthenticating ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Connecting...
-                    </>
-                  ) : (
-                    <>
-                      <GoogleLogo className="h-4 w-4" /> Continue with Google
-                    </>
-                  )}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() => {
-                    if (pendingCredentials && captchaToken) {
-                      completeEmailLogin(pendingCredentials, captchaToken)
-                    }
-                  }}
-                  disabled={!captchaToken || isAuthenticating}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl px-5 disabled:opacity-40"
-                >
-                  {isAuthenticating ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...
-                    </>
-                  ) : (
-                    "Verify & Sign In"
-                  )}
-                </Button>
-              )}
+              <Button
+                type="button"
+                onClick={() => {
+                  if (!captchaToken) return
+                  if (pendingAction === "google" && pendingGoogleAuth) {
+                    completeGoogleLogin(pendingGoogleAuth, captchaToken)
+                  } else if (pendingAction === "email" && pendingCredentials) {
+                    completeEmailLogin(pendingCredentials, captchaToken)
+                  }
+                }}
+                disabled={!captchaToken || isAuthenticating}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl px-5 disabled:opacity-40"
+              >
+                {isAuthenticating ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...
+                  </>
+                ) : (
+                  "Verify & Sign In"
+                )}
+              </Button>
             </div>
           </div>
         </div>
