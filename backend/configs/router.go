@@ -27,11 +27,27 @@ func NewRouter(serveStatic bool) *gin.Engine {
 
 	// Root Route
 	r.GET("/", func(c *gin.Context) {
-		c.JSON(200, gin.H{"message": "Welcome to AgriTrack AI Backend. Access API at /api/v1/health"})
+		info := GetSystemVersionInfo()
+		c.JSON(200, gin.H{
+			"message": "Welcome to AgriTrack AI Backend. Access API at /api/v1/health",
+			"version": info.Tag,
+		})
 	})
 
 	r.GET("/api/v1/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{"status": "ok", "message": "AgriTrack AI API is running"})
+		info := GetSystemVersionInfo()
+		c.JSON(200, gin.H{
+			"status":       "ok",
+			"message":      "AgriTrack AI API is running",
+			"version":      info.Version,
+			"version_tag":  info.Tag,
+			"environment":  info.Environment,
+			"build_commit": info.BuildCommit,
+		})
+	})
+
+	r.GET("/api/v1/version", func(c *gin.Context) {
+		c.JSON(200, GetSystemVersionInfo())
 	})
 
 	if serveStatic {

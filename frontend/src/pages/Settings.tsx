@@ -1,4 +1,7 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
+import { useSearchParams } from "react-router-dom"
+import api from "@/services/api"
+import { SYSTEM_VERSION, SYSTEM_CHANGELOG } from "@/config/version"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,10 +30,34 @@ import {
   Pill,
   Heart,
   Syringe,
+  Tag,
+  GitCommit,
+  RefreshCw,
+  History,
+  Calendar,
 } from "lucide-react"
 
+interface BackendVersionInfo {
+  name: string
+  version: string
+  tag: string
+  api_version: string
+  release_date: string
+  environment: string
+  build_commit: string
+  developer: string
+}
+
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<"profile" | "notifications" | "security" | "system">("profile")
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialTab = searchParams.get("tab")
+  const [activeTab, setActiveTab] = useState<"profile" | "notifications" | "security" | "system">(
+    initialTab === "notifications" || initialTab === "security" || initialTab === "system"
+      ? initialTab
+      : "profile"
+  )
+  const [backendVersion, setBackendVersion] = useState<BackendVersionInfo | null>(null)
+  const [checkingVersion, setCheckingVersion] = useState(false)
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -75,6 +102,37 @@ export default function Settings() {
     autoDeductMedicine: true,
     offlineCache: true,
   })
+
+  // Sync tab when navigating via ?tab=system (e.g. clicking version pill in sidebar)
+  useEffect(() => {
+    const tabParam = searchParams.get("tab")
+    if (tabParam === "profile" || tabParam === "notifications" || tabParam === "security" || tabParam === "system") {
+      setActiveTab(tabParam)
+    }
+  }, [searchParams])
+
+  const fetchBackendVersion = useCallback(async () => {
+    setCheckingVersion(true)
+    try {
+      const res = await api.get("/version")
+      if (res.data) {
+        setBackendVersion(res.data)
+      }
+    } catch {
+      // Non-critical; fallback UI remains functional
+    } finally {
+      setCheckingVersion(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchBackendVersion()
+  }, [fetchBackendVersion])
+
+  const handleSelectTab = (tab: "profile" | "notifications" | "security" | "system") => {
+    setActiveTab(tab)
+    setSearchParams(tab === "profile" ? {} : { tab }, { replace: true })
+  }
 
   // Load saved farm settings from localStorage if available
   useEffect(() => {
@@ -200,8 +258,8 @@ export default function Settings() {
     },
     {
       id: "system" as const,
-      label: "System & AI Engine",
-      sublabel: "AI assistant, kamera at sensors",
+      label: "System & Version",
+      sublabel: "Version, changelog, AI at engine",
       icon: Cpu,
       accent: "text-purple-500",
     },
@@ -225,7 +283,16 @@ export default function Settings() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleSelectTab("system")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold bg-slate-900 text-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 border border-slate-700 dark:border-emerald-500/30 hover:opacity-90 transition-opacity"
+            title="Tingnan ang System Version at Release History"
+          >
+            <Tag className="h-3.5 w-3.5 text-emerald-400" />
+            <span>{SYSTEM_VERSION.tag}</span>
+          </button>
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -265,7 +332,7 @@ export default function Settings() {
               return (
                 <button
                   key={item.id}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => handleSelectTab(item.id)}
                   className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all duration-200 ${
                     isSelected
                       ? "bg-emerald-50 text-emerald-950 font-semibold shadow-sm border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800/60"
@@ -286,20 +353,28 @@ export default function Settings() {
           <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 text-white border border-slate-800 shadow-sm hidden lg:block space-y-3">
             <div className="flex items-center justify-between text-xs text-slate-400">
               <span>AGRITRACK ENGINE</span>
-              <span className="font-mono text-emerald-400">v2.4.0</span>
+              <span className="font-mono font-bold text-emerald-400">{SYSTEM_VERSION.tag}</span>
             </div>
             <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between py-1 border-b border-slate-800/80">
+                <span className="text-slate-400">API Version:</span>
+                <span className="font-mono font-semibold text-emerald-300">
+                  {backendVersion?.tag || SYSTEM_VERSION.tag}
+                </span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-800/80">
+                <span className="text-slate-400">Build Commit:</span>
+                <span className="font-mono font-semibold text-cyan-300">
+                  {backendVersion?.build_commit || "live"}
+                </span>
+              </div>
               <div className="flex justify-between py-1 border-b border-slate-800/80">
                 <span className="text-slate-400">AI Intelligence:</span>
                 <span className="font-semibold text-purple-300">GPT-OSS 120B</span>
               </div>
-              <div className="flex justify-between py-1 border-b border-slate-800/80">
+              <div className="flex justify-between py-1">
                 <span className="text-slate-400">Cloud Database:</span>
                 <span className="font-semibold text-emerald-300">Supabase PG</span>
-              </div>
-              <div className="flex justify-between py-1">
-                <span className="text-slate-400">Camera Engine:</span>
-                <span className="font-semibold text-blue-300">Auto Motion 25fps</span>
               </div>
             </div>
           </div>
@@ -736,71 +811,211 @@ export default function Settings() {
             </Card>
           )}
 
-          {/* TAB 4: SYSTEM & AI ENGINE */}
+          {/* TAB 4: SYSTEM & VERSIONING */}
           {activeTab === "system" && (
-            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-              <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
-                <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400 font-bold text-xs uppercase tracking-wider">
-                  <Cpu className="h-4 w-4" /> AI Diagnostics & Engine
-                </div>
-                <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                  System Preferences at AI Integration
-                </CardTitle>
-                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-                  Pamahalaan ang mga integrated AI model, camera motion detection, at sensor hardware.
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent className="p-6 space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* AI Model Card */}
-                  <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/30 dark:border-purple-900/40 dark:bg-purple-950/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-purple-500" />
-                        AI Farm Veterinarian Model
-                      </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-200 text-purple-800 dark:bg-purple-900 dark:text-purple-300 font-bold">
-                        ACTIVE
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Pinapagana ng <strong>Groq Cloud AI (GPT-OSS-120B)</strong> para sa agarang diagnosis sa sintomas, tamang dosis ng gamot, at breeding calendar.
-                    </p>
-                  </div>
-
-                  {/* Hardware Scanner Engine Card */}
-                  <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/30 dark:border-blue-900/40 dark:bg-blue-950/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                        <Smartphone className="h-4 w-4 text-blue-500" />
-                        High-Speed Motion Camera
-                      </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-200 text-blue-800 dark:bg-blue-900 dark:text-blue-300 font-bold">
-                        25 FPS
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Hardware GPU-accelerated detection para mabasa ang QR at barcode kahit malikot o gumagalaw ang hayop sa kulungan.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Database Connectivity Info */}
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-emerald-500 text-white">
-                      <Database className="h-5 w-5" />
-                    </div>
+            <div className="space-y-6">
+              {/* System Version & Build Sync Card */}
+              <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <p className="font-semibold text-sm text-slate-900 dark:text-white">Cloud Database & Auto-Backup</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Konektado sa Supabase PostgreSQL Transaction Pooler (Tokyo/Singapore)</p>
+                      <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider">
+                        <Tag className="h-4 w-4" /> System Versioning & Build Info
+                      </div>
+                      <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                        AgriTrack AI {SYSTEM_VERSION.tag}
+                      </CardTitle>
+                      <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                        Live frontend at backend version tracking, release date, at deployment build status.
+                      </CardDescription>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={fetchBackendVersion}
+                      disabled={checkingVersion}
+                      className="self-start sm:self-center border-slate-200 dark:border-slate-700 text-xs font-semibold gap-1.5"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${checkingVersion ? "animate-spin" : ""}`} />
+                      {checkingVersion ? "Sinusuri..." : "Check Version"}
+                    </Button>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-6 space-y-6">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Frontend UI
+                      </p>
+                      <p className="mt-1 text-lg font-mono font-extrabold text-emerald-700 dark:text-emerald-300">
+                        {SYSTEM_VERSION.tag}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{SYSTEM_VERSION.channel}</p>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Backend API
+                      </p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <p className="text-lg font-mono font-extrabold text-slate-900 dark:text-white">
+                          {backendVersion?.tag || SYSTEM_VERSION.tag}
+                        </p>
+                        {backendVersion && backendVersion.version === SYSTEM_VERSION.version && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                            Synced ✓
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        API {backendVersion?.api_version || SYSTEM_VERSION.apiVersion} &bull;{" "}
+                        {backendVersion?.environment || "production"}
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                        <GitCommit className="h-3.5 w-3.5 text-cyan-500" /> Build Commit
+                      </p>
+                      <p className="mt-1 text-lg font-mono font-extrabold text-cyan-700 dark:text-cyan-300">
+                        {backendVersion?.build_commit || "live"}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Vercel Production</p>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 text-purple-500" /> Release Date
+                      </p>
+                      <p className="mt-1 text-lg font-mono font-extrabold text-slate-900 dark:text-white">
+                        {backendVersion?.release_date || SYSTEM_VERSION.releaseDate}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Dev: {SYSTEM_VERSION.developer}
+                      </p>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Connected ✓</span>
-                </div>
-              </CardContent>
-            </Card>
+
+                  {/* Release History / Changelog */}
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <History className="h-4 w-4 text-emerald-500" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        System Version History (Changelog)
+                      </h3>
+                    </div>
+
+                    <div className="space-y-3">
+                      {SYSTEM_CHANGELOG.map((rel) => {
+                        const badgeClass =
+                          rel.badge === "Latest"
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                            : rel.badge === "Major UI"
+                            ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30"
+                            : rel.badge === "Performance"
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                            : "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30"
+                        return (
+                          <div
+                            key={rel.version}
+                            className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 space-y-2"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-sm font-extrabold text-slate-900 dark:text-white">
+                                  {rel.version}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}`}>
+                                  {rel.badge}
+                                </span>
+                                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                  {rel.label}
+                                </span>
+                              </div>
+                              <span className="text-[11px] font-mono text-slate-400">{rel.date}</span>
+                            </div>
+                            <ul className="space-y-1 pl-4 list-disc text-xs text-slate-600 dark:text-slate-400">
+                              {rel.highlights.map((item, idx) => (
+                                <li key={idx} className="leading-relaxed">
+                                  {item}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Existing AI Diagnostics & Engine Card */}
+              <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
+                  <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400 font-bold text-xs uppercase tracking-wider">
+                    <Cpu className="h-4 w-4" /> AI Diagnostics & Engine
+                  </div>
+                  <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                    System Preferences at AI Integration
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                    Pamahalaan ang mga integrated AI model, camera motion detection, at sensor hardware.
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="p-6 space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* AI Model Card */}
+                    <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/30 dark:border-purple-900/40 dark:bg-purple-950/20 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                          <Sparkles className="h-4 w-4 text-purple-500" />
+                          AI Farm Veterinarian Model
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-200 text-purple-800 dark:bg-purple-900 dark:text-purple-300 font-bold">
+                          ACTIVE
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Pinapagana ng <strong>Groq Cloud AI (GPT-OSS-120B)</strong> para sa agarang diagnosis sa sintomas, tamang dosis ng gamot, at breeding calendar.
+                      </p>
+                    </div>
+
+                    {/* Hardware Scanner Engine Card */}
+                    <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/30 dark:border-blue-900/40 dark:bg-blue-950/20 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                          <Smartphone className="h-4 w-4 text-blue-500" />
+                          High-Speed Motion Camera
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-200 text-blue-800 dark:bg-blue-900 dark:text-blue-300 font-bold">
+                          25 FPS
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Hardware GPU-accelerated detection para mabasa ang QR at barcode kahit malikot o gumagalaw ang hayop sa kulungan.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Database Connectivity Info */}
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-xl bg-emerald-500 text-white">
+                        <Database className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-sm text-slate-900 dark:text-white">Cloud Database & Auto-Backup</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Konektado sa Supabase PostgreSQL Transaction Pooler (Tokyo/Singapore)</p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Connected ✓</span>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           )}
         </div>
       </div>

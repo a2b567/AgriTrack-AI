@@ -6,6 +6,7 @@ import {
 } from "lucide-react"
 import AIChatWidget from "@/components/AIChatWidget"
 import api from "@/services/api"
+import { SYSTEM_VERSION } from "@/config/version"
 
 export default function DashboardLayout() {
   const location = useLocation()
@@ -259,11 +260,29 @@ export default function DashboardLayout() {
             {!isCollapsed && <span className="ml-3 truncate">Sign Out</span>}
           </button>
 
-          {!isCollapsed && (
-            <div className="pt-2 mt-1 border-t border-emerald-100/10">
+          {!isCollapsed ? (
+            <div className="pt-2 mt-1 border-t border-emerald-100/10 flex flex-col items-center gap-1.5">
               <p className="text-[8px] uppercase tracking-[0.2em] text-emerald-100/70 text-center">
-                DEV: Rey Tristan Salvador
+                DEV: {SYSTEM_VERSION.developer}
               </p>
+              <Link
+                to="/settings?tab=system"
+                title="Tingnan ang System Version at Release History"
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-400/15 text-emerald-200 border border-emerald-300/25 hover:bg-emerald-400/25 hover:text-white transition-colors"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span>System {SYSTEM_VERSION.tag}</span>
+              </Link>
+            </div>
+          ) : (
+            <div className="pt-2 mt-1 border-t border-emerald-100/10 flex justify-center">
+              <Link
+                to="/settings?tab=system"
+                title={`AgriTrack AI ${SYSTEM_VERSION.tag} — Release History`}
+                className="px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-emerald-400/15 text-emerald-200 border border-emerald-300/25 hover:bg-emerald-400/25 hover:text-white transition-colors"
+              >
+                {SYSTEM_VERSION.tag}
+              </Link>
             </div>
           )}
         </div>

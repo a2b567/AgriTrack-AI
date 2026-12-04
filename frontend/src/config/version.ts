@@ -1,0 +1,62 @@
+export interface ReleaseNote {
+  version: string
+  date: string
+  label: string
+  badge: "Latest" | "Major UI" | "Performance" | "Feature"
+  highlights: string[]
+}
+
+export const SYSTEM_VERSION = {
+  name: "AgriTrack AI",
+  version: "2.5.0",
+  tag: "v2.5.0",
+  apiVersion: "v1",
+  releaseDate: "2026-12-04",
+  channel: "Production",
+  developer: "Rey Tristan Salvador",
+} as const
+
+export const SYSTEM_CHANGELOG: ReleaseNote[] = [
+  {
+    version: "v2.5.0",
+    date: "2026-12-04",
+    label: "Google Sign-In, reCAPTCHA v2 & System Versioning",
+    badge: "Latest",
+    highlights: [
+      "Added Continue with Google using an isolated Firebase Auth project (agritrack-ai-2026).",
+      "Separated Google Account chooser (Step 1) and Google reCAPTCHA v2 Security Verification popup (Step 2) with server-side verification.",
+      "Added System Versioning across Login, Sidebar, Settings Release History, and live /api/v1/version API sync.",
+    ],
+  },
+  {
+    version: "v2.4.0",
+    date: "2026-12-02",
+    label: "Full-Width Responsive UI & Centralized Finance Hub",
+    badge: "Major UI",
+    highlights: [
+      "Upgraded Medicine Stock, Livestock, Medical & Health, Breeding, Feed, and Finance to non-clipping full-width tables and mobile cards.",
+      "Added Medicine Type categories (Vaccine, Dewormer, Vitamins, Antibiotics, Others) and full Medical & Health record editing.",
+      "Centralized medicine costing, feeds breakdown, and sold livestock sales tracking inside the Finance page.",
+    ],
+  },
+  {
+    version: "v2.3.0",
+    date: "2026-11-30",
+    label: "10x Faster Notifications & Pregnancy Sync",
+    badge: "Performance",
+    highlights: [
+      "Eliminated N+1 queries in notifications, expanded DB connection pooling, and added instant session cache hydration.",
+      "Synchronized pregnant livestock counts across Dashboard, Breeding records, and automated calving alerts.",
+    ],
+  },
+  {
+    version: "v2.2.0",
+    date: "2026-11-29",
+    label: "Weight-Based Dosage Calculator & Scanner Reliability",
+    badge: "Feature",
+    highlights: [
+      "Added real-time weight-based medicine dosage rules and automatic dosage calculator when administering treatment.",
+      "Added mark-as-sold and deceased livestock lifecycle actions plus improved camera QR/barcode scanner fallback.",
+    ],
+  },
+]

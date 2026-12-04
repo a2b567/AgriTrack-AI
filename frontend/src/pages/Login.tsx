@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom"
 import { initializeApp, getApps } from "firebase/app"
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth"
 import api from "@/services/api"
+import { SYSTEM_VERSION } from "@/config/version"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -716,10 +717,17 @@ export default function Login() {
         </div>
 
         <div className="mt-6 pt-5 border-t border-white/10 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-100/75">
-            DEV: Rey Tristan Salvador
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-100/75">
+              DEV: {SYSTEM_VERSION.developer}
+            </p>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+              {SYSTEM_VERSION.tag}
+            </span>
+          </div>
+          <p className="mt-3 text-xs text-emerald-100/50">
+            &copy; 2026 {SYSTEM_VERSION.name} &bull; System {SYSTEM_VERSION.tag} ({SYSTEM_VERSION.channel})
           </p>
-          <p className="mt-3 text-xs text-emerald-100/50">&copy; 2026 AgriTrack AI. Built with precision.</p>
         </div>
       </div>
 
