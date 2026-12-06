@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { initializeApp, getApps } from "firebase/app"
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from "firebase/auth"
 import api from "@/services/api"
@@ -21,6 +21,9 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  KeyRound,
+  Mail,
+  Send,
 } from "lucide-react"
 
 declare global {
@@ -158,8 +161,10 @@ function GoogleLogo({ className = "h-5 w-5" }: { className?: string }) {
 
 export default function Login() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [showPassword, setShowPassword] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
+  const [authSuccess, setAuthSuccess] = useState<string | null>(null)
   const [isAuthenticating, setIsAuthenticating] = useState(false)
 
   // Runtime config from /api/v1/auth/config
@@ -187,12 +192,24 @@ export default function Login() {
   // reCAPTCHA v2 Popup Modal State (Popup 2 — strictly separate from Google Account popup)
   const [isGooglePopupOpen, setIsGooglePopupOpen] = useState(false)
   const [showCaptchaModal, setShowCaptchaModal] = useState(false)
-  const [pendingAction, setPendingAction] = useState<"email" | "google" | null>(null)
+  const [pendingAction, setPendingAction] = useState<"email" | "google" | "forgot" | null>(null)
   const [pendingCredentials, setPendingCredentials] = useState<LoginFormValues | null>(null)
   const [pendingGoogleAuth, setPendingGoogleAuth] = useState<PendingGoogleAuth | null>(null)
   const [captchaToken, setCaptchaToken] = useState<string>("")
   const [captchaLoading, setCaptchaLoading] = useState<boolean>(false)
   const [captchaError, setCaptchaError] = useState<string | null>(null)
+
+  // Forgot Password SMTP Modal State
+  const [showForgotModal, setShowForgotModal] = useState(false)
+  const [forgotStep, setForgotStep] = useState<"request" | "reset">("request")
+  const [forgotEmail, setForgotEmail] = useState("")
+  const [resetCode, setResetCode] = useState("")
+  const [resetNewPassword, setResetNewPassword] = useState("")
+  const [resetConfirmPassword, setResetConfirmPassword] = useState("")
+  const [showResetPassword, setShowResetPassword] = useState(false)
+  const [forgotLoading, setForgotLoading] = useState(false)
+  const [forgotError, setForgotError] = useState<string | null>(null)
+  const [forgotSuccess, setForgotSuccess] = useState<string | null>(null)
 
   const captchaContainerRef = useRef<HTMLDivElement | null>(null)
   const captchaWidgetIdRef = useRef<number | null>(null)
@@ -201,10 +218,27 @@ export default function Login() {
   const {
     register,
     handleSubmit,
+    getValues,
+    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
   })
+
+  // Auto-open Reset Password modal when arriving from email link (?reset_email=...&reset_code=...)
+  useEffect(() => {
+    const emailParam = searchParams.get("reset_email")
+    const codeParam = searchParams.get("reset_code")
+    if (emailParam) {
+      setForgotEmail(emailParam)
+      setResetCode(codeParam || "")
+      setForgotStep("reset")
+      setForgotError(null)
+      setForgotSuccess("Ilagay ang iyong bagong password sa ibaba upang tapusin ang pag-reset.")
+      setShowForgotModal(true)
+      setSearchParams({}, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   // Fetch public auth config & preload Google scripts
   useEffect(() => {
@@ -331,6 +365,38 @@ export default function Login() {
     [authConfig.firebase_config, authConfig.firebase_enabled, navigate]
   )
 
+  const completeForgotPasswordRequest = useCallback(async (emailAddr: string, token: string) => {
+    if (submittingCaptchaRef.current) return
+    submittingCaptchaRef.current = true
+    setIsAuthenticating(true)
+    setForgotLoading(true)
+    setForgotError(null)
+    setForgotSuccess(null)
+    setCaptchaError(null)
+    try {
+      const response = await api.post("/auth/forgot-password", {
+        email: emailAddr.trim(),
+        recaptcha_token: token,
+      })
+      setShowCaptchaModal(false)
+      setForgotStep("reset")
+      setForgotSuccess(
+        response.data?.message ||
+          "Naipadala na ang 6-digit verification code sa iyong email! Pakisuri ang iyong Inbox o Spam folder."
+      )
+    } catch (err: any) {
+      console.error("Forgot password request failed", err)
+      const msg =
+        err.response?.data?.error || "Hindi maipadala ang reset email ngayon. Pakisubukang muli."
+      setShowCaptchaModal(false)
+      setForgotError(msg)
+    } finally {
+      submittingCaptchaRef.current = false
+      setIsAuthenticating(false)
+      setForgotLoading(false)
+    }
+  }, [])
+
   // Render Google reCAPTCHA v2 Checkbox widget whenever the popup modal opens
   useEffect(() => {
     if (!showCaptchaModal) {
@@ -375,6 +441,12 @@ export default function Login() {
                 setTimeout(() => {
                   if (!cancelled) {
                     completeGoogleLogin(pendingGoogleAuth, token)
+                  }
+                }, 350)
+              } else if (pendingAction === "forgot" && forgotEmail) {
+                setTimeout(() => {
+                  if (!cancelled) {
+                    completeForgotPasswordRequest(forgotEmail, token)
                   }
                 }, 350)
               }
@@ -434,17 +506,97 @@ export default function Login() {
     pendingAction,
     pendingCredentials,
     pendingGoogleAuth,
+    forgotEmail,
     completeEmailLogin,
     completeGoogleLogin,
+    completeForgotPasswordRequest,
   ])
 
   // Step 1 (Email Login): Validate fields -> open separate reCAPTCHA v2 popup
   const onSubmit = (data: LoginFormValues) => {
     setAuthError(null)
+    setAuthSuccess(null)
     setPendingGoogleAuth(null)
     setPendingCredentials(data)
     setPendingAction("email")
     setShowCaptchaModal(true)
+  }
+
+  // Open Forgot Password Modal
+  const handleOpenForgotModal = (e: React.MouseEvent) => {
+    e.preventDefault()
+    setAuthError(null)
+    setAuthSuccess(null)
+    const typedEmail = (getValues("email") || "").trim()
+    if (typedEmail && !forgotEmail) {
+      setForgotEmail(typedEmail)
+    }
+    setForgotStep("request")
+    setForgotError(null)
+    setForgotSuccess(null)
+    setResetCode("")
+    setResetNewPassword("")
+    setResetConfirmPassword("")
+    setShowForgotModal(true)
+  }
+
+  // Step 1 of Forgot Password -> Validate email, then open reCAPTCHA v2 popup
+  const handleRequestResetCode = (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    setForgotError(null)
+    setForgotSuccess(null)
+    const cleanEmail = forgotEmail.trim()
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setForgotError("Pakilagay ang tamang email address ng iyong AgriTrack account.")
+      return
+    }
+    setPendingCredentials(null)
+    setPendingGoogleAuth(null)
+    setPendingAction("forgot")
+    setShowCaptchaModal(true)
+  }
+
+  // Step 2 of Forgot Password -> Submit 6-digit OTP + new password
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setForgotError(null)
+    setForgotSuccess(null)
+
+    const cleanCode = resetCode.trim()
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setForgotError("Pakilagay ang eksaktong 6-digit verification code mula sa iyong email.")
+      return
+    }
+    if (resetNewPassword.length < 6) {
+      setForgotError("Dapat ay hindi bababa sa 6 characters ang iyong bagong password.")
+      return
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      setForgotError("Hindi magkatugma ang Bagong Password at Confirm Password.")
+      return
+    }
+
+    setForgotLoading(true)
+    try {
+      const response = await api.post("/auth/reset-password", {
+        email: forgotEmail.trim(),
+        code: cleanCode,
+        new_password: resetNewPassword,
+      })
+      setValue("email", forgotEmail.trim())
+      setValue("password", "")
+      setShowForgotModal(false)
+      setAuthSuccess(
+        response.data?.message || "Matagumpay na nabago ang iyong password! Maaari ka nang mag-sign in."
+      )
+    } catch (err: any) {
+      console.error("Reset password failed", err)
+      setForgotError(
+        err.response?.data?.error || "Hindi ma-reset ang password. Pakisuri ang 6-digit code at subukang muli."
+      )
+    } finally {
+      setForgotLoading(false)
+    }
   }
 
   // Step 1 (Google Account): Open Google Account Picker popup FIRST, then open separate reCAPTCHA v2 popup in Step 2
@@ -598,6 +750,14 @@ export default function Login() {
           </p>
         </div>
 
+        {/* Inline Success Banner */}
+        {authSuccess && (
+          <div className="mb-5 p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs sm:text-sm flex items-start gap-2.5 animate-in fade-in duration-150">
+            <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0 mt-0.5" />
+            <span className="leading-snug">{authSuccess}</span>
+          </div>
+        )}
+
         {/* Inline Error Banner */}
         {authError && (
           <div className="mb-5 p-3.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-100 text-xs sm:text-sm flex items-start gap-2.5 animate-in fade-in duration-150">
@@ -631,10 +791,7 @@ export default function Login() {
               </Label>
               <a
                 href="#forgot"
-                onClick={(e) => {
-                  e.preventDefault()
-                  setAuthError("Makipag-ugnayan sa farm administrator para ma-reset ang iyong password.")
-                }}
+                onClick={handleOpenForgotModal}
                 className="text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors"
               >
                 Forgot password?
@@ -731,6 +888,220 @@ export default function Login() {
         </div>
       </div>
 
+      {/* FORGOT PASSWORD / SMTP OTP MODAL */}
+      {showForgotModal && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-md rounded-3xl bg-slate-900 border border-emerald-500/30 p-6 shadow-2xl shadow-black/60 text-white animate-in zoom-in-95 duration-200">
+            <button
+              type="button"
+              onClick={() => {
+                if (!forgotLoading && !isAuthenticating) setShowForgotModal(false)
+              }}
+              disabled={forgotLoading || isAuthenticating}
+              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-40"
+              aria-label="Close forgot password modal"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4 pr-6">
+              <div className="h-11 w-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <KeyRound className="h-6 w-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold tracking-tight text-white">
+                  {forgotStep === "request" ? "Forgot Password" : "Reset Your Password"}
+                </h2>
+                <p className="text-xs text-slate-400">
+                  {forgotStep === "request"
+                    ? "Padadalhan ka ng 6-digit verification code via Email"
+                    : "Ilagay ang 6-digit code at ang iyong bagong password"}
+                </p>
+              </div>
+            </div>
+
+            {forgotSuccess && (
+              <div className="mb-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span className="leading-relaxed">{forgotSuccess}</span>
+              </div>
+            )}
+
+            {forgotError && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                <span className="leading-relaxed">{forgotError}</span>
+              </div>
+            )}
+
+            {forgotStep === "request" ? (
+              <form onSubmit={handleRequestResetCode} className="space-y-4">
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  Ilagay ang email address ng iyong AgriTrack AI account. Magpapadala ang{" "}
+                  <span className="font-mono text-emerald-300">agritrackai@gmail.com</span> ng 6-digit reset code.
+                </p>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="forgot-email" className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                    <Mail className="h-3.5 w-3.5 text-emerald-400" />
+                    Account Email Address
+                  </Label>
+                  <Input
+                    id="forgot-email"
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="farmer@agritrack.ai"
+                    className="h-11 bg-slate-950 border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
+                    required
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-800 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotStep("reset")
+                      setForgotError(null)
+                    }}
+                    className="text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors"
+                  >
+                    May 6-digit code na ako
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowForgotModal(false)}
+                      disabled={forgotLoading}
+                      className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white rounded-xl"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={forgotLoading}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl px-4 flex items-center gap-2"
+                    >
+                      {forgotLoading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" /> Sending...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4" /> Send Code
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmResetPassword} className="space-y-4">
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 border border-slate-700/80 text-xs">
+                  <span className="text-slate-300 truncate">
+                    Email: <strong className="text-white">{forgotEmail}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotStep("request")
+                      setForgotError(null)
+                      setForgotSuccess(null)
+                    }}
+                    className="text-emerald-400 hover:text-emerald-300 font-semibold ml-2 shrink-0"
+                  >
+                    Baguhin / Resend
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="reset-code" className="text-xs font-semibold text-slate-300">
+                    6-Digit Verification Code
+                  </Label>
+                  <Input
+                    id="reset-code"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="000000"
+                    className="h-12 bg-slate-950 border-slate-700 text-center font-mono text-xl font-extrabold tracking-[0.4em] text-emerald-300 placeholder:text-slate-600 rounded-xl"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="reset-new-password" className="text-xs font-semibold text-slate-300">
+                    Bagong Password (min. 6 characters)
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="reset-new-password"
+                      type={showResetPassword ? "text" : "password"}
+                      value={resetNewPassword}
+                      onChange={(e) => setResetNewPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="h-11 bg-slate-950 border-slate-700 text-white placeholder:text-slate-500 rounded-xl pr-10"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowResetPassword(!showResetPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    >
+                      {showResetPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="reset-confirm-password" className="text-xs font-semibold text-slate-300">
+                    Kumpirmahin ang Bagong Password
+                  </Label>
+                  <Input
+                    id="reset-confirm-password"
+                    type={showResetPassword ? "text" : "password"}
+                    value={resetConfirmPassword}
+                    onChange={(e) => setResetConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="h-11 bg-slate-950 border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
+                    required
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowForgotModal(false)}
+                    disabled={forgotLoading}
+                    className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white rounded-xl"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={forgotLoading}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl px-5"
+                  >
+                    {forgotLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Updating...
+                      </>
+                    ) : (
+                      "Reset Password"
+                    )}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* GOOGLE reCAPTCHA v2 POPUP MODAL */}
       {showCaptchaModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-in fade-in duration-200">
@@ -755,6 +1126,8 @@ export default function Login() {
                 <p className="text-xs text-slate-400">
                   {pendingAction === "google"
                     ? "Google reCAPTCHA v2 • Step 2 of 2"
+                    : pendingAction === "forgot"
+                    ? "Google reCAPTCHA v2 • Password Reset Verification"
                     : "Google reCAPTCHA v2 • Sign in Verification"}
                 </p>
               </div>
@@ -840,6 +1213,8 @@ export default function Login() {
                     completeGoogleLogin(pendingGoogleAuth, captchaToken)
                   } else if (pendingAction === "email" && pendingCredentials) {
                     completeEmailLogin(pendingCredentials, captchaToken)
+                  } else if (pendingAction === "forgot" && forgotEmail) {
+                    completeForgotPasswordRequest(forgotEmail, captchaToken)
                   }
                 }}
                 disabled={!captchaToken || isAuthenticating}
@@ -847,8 +1222,11 @@ export default function Login() {
               >
                 {isAuthenticating ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
+                    {pendingAction === "forgot" ? "Sending code..." : "Signing in..."}
                   </>
+                ) : pendingAction === "forgot" ? (
+                  "Verify & Send Code"
                 ) : (
                   "Verify & Sign In"
                 )}

@@ -13,6 +13,7 @@ import (
 
 	"backend/internal/domain"
 	"backend/internal/service"
+	"backend/pkg/utils"
 	"github.com/gin-gonic/gin"
 )
 
@@ -146,6 +147,7 @@ func (h *AuthHandler) GetAuthConfig(c *gin.Context) {
 	fb := getFirebaseConfig()
 	firebaseEnabled := fb.APIKey != "" && fb.AuthDomain != "" && fb.ProjectID != ""
 	siteKey, _, isTestKey := getRecaptchaKeys()
+	smtpCfg := utils.GetSMTPConfig()
 
 	c.JSON(http.StatusOK, gin.H{
 		"google_client_id":      googleClientID,
@@ -154,6 +156,7 @@ func (h *AuthHandler) GetAuthConfig(c *gin.Context) {
 		"firebase_config":       fb,
 		"recaptcha_site_key":    siteKey,
 		"recaptcha_is_test_key": isTestKey,
+		"smtp_enabled":          smtpCfg.User != "" && smtpCfg.Pass != "",
 	})
 }
 
@@ -437,5 +440,59 @@ func (h *AuthHandler) GoogleLogin(c *gin.Context) {
 			"role_id":    user.RoleID,
 			"picture":    info.Picture,
 		},
+	})
+}
+
+type ForgotPasswordRequest struct {
+	Email          string `json:"email" binding:"required,email"`
+	RecaptchaToken string `json:"recaptcha_token"`
+}
+
+type ResetPasswordRequest struct {
+	Email       string `json:"email" binding:"required,email"`
+	Code        string `json:"code" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required,min=6"`
+}
+
+func (h *AuthHandler) ForgotPassword(c *gin.Context) {
+	var req ForgotPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Pakilagay ang tamang email address."})
+		return
+	}
+
+	if err := verifyRecaptchaV2(req.RecaptchaToken, c.ClientIP()); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.authService.RequestPasswordReset(req.Email); err != nil {
+		if errors.Is(err, service.ErrUserNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Naipadala na ang 6-digit verification code sa iyong email! Pakisuri ang iyong Inbox o Spam folder.",
+	})
+}
+
+func (h *AuthHandler) ResetPassword(c *gin.Context) {
+	var req ResetPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Siguraduhing kumpleto ang email, 6-digit code, at bagong password (min. 6 characters)."})
+		return
+	}
+
+	if err := h.authService.ResetPassword(req.Email, req.Code, req.NewPassword); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Matagumpay na nabago ang iyong password! Maaari ka nang mag-sign in.",
 	})
 }

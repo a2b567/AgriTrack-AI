@@ -428,11 +428,14 @@ func InitDatabase() error {
 		}
 	}
 
-	// Ensure dosage columns exist on medicine_stocks table
+	// Ensure dosage columns exist on medicine_stocks table and password reset columns exist on users table
 	_ = database.Exec(`
 		ALTER TABLE medicine_stocks ADD COLUMN IF NOT EXISTS dosage_amount NUMERIC DEFAULT 0;
 		ALTER TABLE medicine_stocks ADD COLUMN IF NOT EXISTS dosage_weight NUMERIC DEFAULT 0;
 		ALTER TABLE medicine_stocks ADD COLUMN IF NOT EXISTS dosage_unit VARCHAR(50) DEFAULT 'ml';
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_code_hash VARCHAR(255) DEFAULT '';
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_code_expires_at TIMESTAMPTZ;
+		ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_attempts INTEGER DEFAULT 0;
 	`).Error
 
 	DB = database

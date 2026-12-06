@@ -8,20 +8,30 @@ export interface ReleaseNote {
 
 export const SYSTEM_VERSION = {
   name: "AgriTrack AI",
-  version: "2.5.0",
-  tag: "v2.5.0",
+  version: "2.6.0",
+  tag: "v2.6.0",
   apiVersion: "v1",
-  releaseDate: "2026-12-04",
+  releaseDate: "2026-12-06",
   channel: "Production",
   developer: "Rey Tristan Salvador",
 } as const
 
 export const SYSTEM_CHANGELOG: ReleaseNote[] = [
   {
+    version: "v2.6.0",
+    date: "2026-12-06",
+    label: "Forgot Password SMTP & 6-Digit OTP Recovery",
+    badge: "Latest",
+    highlights: [
+      "Added Forgot Password email recovery via Gmail SMTP (agritrackai@gmail.com) with 15-minute 6-digit verification codes and direct reset links.",
+      "Added 2-step Forgot Password & Reset Password modal on Login protected by Google reCAPTCHA v2 and 5-attempt brute-force lockout.",
+    ],
+  },
+  {
     version: "v2.5.0",
     date: "2026-12-04",
     label: "Google Sign-In, reCAPTCHA v2 & System Versioning",
-    badge: "Latest",
+    badge: "Feature",
     highlights: [
       "Added Continue with Google using an isolated Firebase Auth project (agritrack-ai-2026).",
       "Separated Google Account chooser (Step 1) and Google reCAPTCHA v2 Security Verification popup (Step 2) with server-side verification.",
