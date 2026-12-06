@@ -82,7 +82,7 @@ func SeedDefaultUsers(db *gorm.DB) error {
 			FirstName: "AgriTrack",
 			LastName:  "Admin",
 			Email:     "agritrackai@gmail.com",
-			Password:  "12231998agritrack",
+			Password:  "Password123",
 			RoleID:    adminRoleID,
 		},
 	}
