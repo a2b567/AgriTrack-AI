@@ -11,6 +11,8 @@ type UserRepository interface {
 	CreateUser(user *domain.User) error
 	FindByEmail(email string) (*domain.User, error)
 	FindByID(id uint) (*domain.User, error)
+	GetAllUsers() ([]domain.User, error)
+	DeleteUser(id uint) error
 	SaveResetCode(userID uint, codeHash string, expiresAt time.Time) error
 	IncrementResetAttempts(userID uint) error
 	ClearResetCode(userID uint) error
@@ -45,6 +47,16 @@ func (r *userRepository) FindByID(id uint) (*domain.User, error) {
 		return nil, err
 	}
 	return &user, nil
+}
+
+func (r *userRepository) GetAllUsers() ([]domain.User, error) {
+	var users []domain.User
+	err := r.db.Preload("Role").Order("id ASC").Find(&users).Error
+	return users, err
+}
+
+func (r *userRepository) DeleteUser(id uint) error {
+	return r.db.Unscoped().Delete(&domain.User{}, id).Error
 }
 
 func (r *userRepository) SaveResetCode(userID uint, codeHash string, expiresAt time.Time) error {

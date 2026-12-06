@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ type RegisterRequest struct {
 	LastName  string `json:"last_name" binding:"required"`
 	Email     string `json:"email" binding:"required,email"`
 	Password  string `json:"password" binding:"required,min=6"`
+	RoleID    uint   `json:"role_id"`
 }
 
 type LoginRequest struct {
@@ -171,14 +173,28 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		FirstName: req.FirstName,
 		LastName:  req.LastName,
 		Email:     req.Email,
+		RoleID:    req.RoleID,
 	}
 
 	if err := h.authService.Register(user, req.Password); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create user"})
+		if errors.Is(err, service.ErrEmailAlreadyExists) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Hindi mai-register ang account: " + err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"message": "User registered successfully"})
+	c.JSON(http.StatusCreated, gin.H{
+		"message": "Matagumpay na na-register ang bagong account sa system!",
+		"user": gin.H{
+			"id":         user.ID,
+			"first_name": user.FirstName,
+			"last_name":  user.LastName,
+			"email":      user.Email,
+			"role_id":    user.RoleID,
+		},
+	})
 }
 
 func (h *AuthHandler) Login(c *gin.Context) {
@@ -426,6 +442,15 @@ func (h *AuthHandler) GoogleLogin(c *gin.Context) {
 
 	token, user, err := h.authService.LoginWithGoogle(info.Email, firstName, lastName)
 	if err != nil {
+		if errors.Is(err, service.ErrGoogleEmailNotRegistered) {
+			c.JSON(http.StatusForbidden, gin.H{
+				"error": fmt.Sprintf(
+					"Hindi nakarehistro ang Google email na '%s' sa AgriTrack AI. Kailangang i-register muna ang email sa system (Settings -> Security & Login) bago mag-Continue with Google.",
+					info.Email,
+				),
+			})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to sign in with Google account", "details": err.Error()})
 		return
 	}
@@ -495,4 +520,67 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Matagumpay na nabago ang iyong password! Maaari ka nang mag-sign in.",
 	})
+}
+
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password" binding:"required"`
+	NewPassword     string `json:"new_password" binding:"required,min=6"`
+}
+
+func getAuthenticatedUserID(c *gin.Context) uint {
+	val, exists := c.Get("user_id")
+	if !exists {
+		return 0
+	}
+	switch v := val.(type) {
+	case float64:
+		return uint(v)
+	case uint:
+		return v
+	case int:
+		return uint(v)
+	default:
+		return 0
+	}
+}
+
+func (h *AuthHandler) ListUsers(c *gin.Context) {
+	users, err := h.authService.ListUsers()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Hindi ma-load ang listahan ng mga rehistradong account."})
+		return
+	}
+	c.JSON(http.StatusOK, users)
+}
+
+func (h *AuthHandler) DeleteUser(c *gin.Context) {
+	idNum, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || idNum == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
+		return
+	}
+	requesterID := getAuthenticatedUserID(c)
+	if err := h.authService.DeleteUser(uint(idNum), requesterID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Matagumpay na tinanggal ang account sa system."})
+}
+
+func (h *AuthHandler) ChangePassword(c *gin.Context) {
+	requesterID := getAuthenticatedUserID(c)
+	if requesterID == 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	var req ChangePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Pakilagay ang kasalukuyang password at bagong password (min. 6 characters)."})
+		return
+	}
+	if err := h.authService.ChangePassword(requesterID, req.CurrentPassword, req.NewPassword); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Matagumpay na nabago ang iyong account password!"})
 }

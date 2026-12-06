@@ -16,7 +16,11 @@ import (
 	"backend/pkg/utils"
 )
 
-var ErrUserNotFound = errors.New("Walang nakitang account na nakarehistro sa email na ito.")
+var (
+	ErrUserNotFound             = errors.New("Walang nakitang account na nakarehistro sa email na ito.")
+	ErrGoogleEmailNotRegistered = errors.New("Hindi nakarehistro ang Google email na ito sa system.")
+	ErrEmailAlreadyExists       = errors.New("Nakarehistro na ang email address na ito sa system.")
+)
 
 type AuthService interface {
 	Register(user *domain.User, password string) error
@@ -24,6 +28,9 @@ type AuthService interface {
 	LoginWithGoogle(email, firstName, lastName string) (string, *domain.User, error)
 	RequestPasswordReset(email string) error
 	ResetPassword(email, code, newPassword string) error
+	ListUsers() ([]domain.User, error)
+	DeleteUser(targetID, requesterID uint) error
+	ChangePassword(userID uint, currentPassword, newPassword string) error
 }
 
 type authService struct {
@@ -35,10 +42,21 @@ func NewAuthService(repo repository.UserRepository) AuthService {
 }
 
 func (s *authService) Register(user *domain.User, password string) error {
+	cleanEmail := strings.ToLower(strings.TrimSpace(user.Email))
+	if cleanEmail == "" {
+		return errors.New("email is required")
+	}
+	if existing, err := s.repo.FindByEmail(cleanEmail); err == nil && existing != nil {
+		return ErrEmailAlreadyExists
+	}
+
 	hashedPassword, err := utils.HashPassword(password)
 	if err != nil {
 		return err
 	}
+	user.Email = cleanEmail
+	user.FirstName = strings.TrimSpace(user.FirstName)
+	user.LastName = strings.TrimSpace(user.LastName)
 	user.PasswordHash = hashedPassword
 
 	// Assign default role (Farm Worker) if not provided
@@ -73,34 +91,10 @@ func (s *authService) LoginWithGoogle(email, firstName, lastName string) (string
 		return "", nil, errors.New("google account did not provide an email address")
 	}
 
+	// Strictly require the Google email to already be registered in the system
 	user, err := s.repo.FindByEmail(cleanEmail)
-	if err != nil {
-		// Auto-provision user account on first Google sign-in
-		randomBytes := make([]byte, 24)
-		_, _ = rand.Read(randomBytes)
-		randomSecret := hex.EncodeToString(randomBytes)
-		hashedPassword, hashErr := utils.HashPassword(randomSecret)
-		if hashErr != nil {
-			return "", nil, hashErr
-		}
-
-		fName := strings.TrimSpace(firstName)
-		if fName == "" {
-			fName = strings.Split(cleanEmail, "@")[0]
-		}
-		lName := strings.TrimSpace(lastName)
-
-		newUser := &domain.User{
-			FirstName:    fName,
-			LastName:     lName,
-			Email:        cleanEmail,
-			PasswordHash: hashedPassword,
-			RoleID:       2, // Default FarmWorker role
-		}
-		if createErr := s.repo.CreateUser(newUser); createErr != nil {
-			return "", nil, createErr
-		}
-		user = newUser
+	if err != nil || user == nil {
+		return "", nil, ErrGoogleEmailNotRegistered
 	}
 
 	token, err := utils.GenerateToken(user.ID, user.RoleID)
@@ -109,6 +103,42 @@ func (s *authService) LoginWithGoogle(email, firstName, lastName string) (string
 	}
 
 	return token, user, nil
+}
+
+func (s *authService) ListUsers() ([]domain.User, error) {
+	return s.repo.GetAllUsers()
+}
+
+func (s *authService) DeleteUser(targetID, requesterID uint) error {
+	if targetID == 0 {
+		return errors.New("invalid user id")
+	}
+	if targetID == requesterID {
+		return errors.New("hindi maaaring burahin ang sarili mong kasalukuyang naka-login na account")
+	}
+	users, err := s.repo.GetAllUsers()
+	if err == nil && len(users) <= 1 {
+		return errors.New("hindi maaaring burahin ang huling natitirang account sa system")
+	}
+	return s.repo.DeleteUser(targetID)
+}
+
+func (s *authService) ChangePassword(userID uint, currentPassword, newPassword string) error {
+	if len(newPassword) < 6 {
+		return errors.New("dapat ay hindi bababa sa 6 characters ang bagong password")
+	}
+	user, err := s.repo.FindByID(userID)
+	if err != nil {
+		return ErrUserNotFound
+	}
+	if !utils.CheckPasswordHash(currentPassword, user.PasswordHash) {
+		return errors.New("mali ang kasalukuyang password na inilagay mo")
+	}
+	hashed, err := utils.HashPassword(newPassword)
+	if err != nil {
+		return errors.New("hindi ma-encrypt ang bagong password")
+	}
+	return s.repo.UpdatePasswordAndClearReset(user.ID, hashed)
 }
 
 func hashResetCode(email, code string) string {

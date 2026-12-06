@@ -35,7 +35,22 @@ import {
   RefreshCw,
   History,
   Calendar,
+  UserPlus,
+  Trash2,
+  Users,
 } from "lucide-react"
+
+interface RegisteredUserItem {
+  id: number
+  first_name: string
+  last_name: string
+  email: string
+  role_id: number
+  role?: {
+    id: number
+    name: string
+  }
+}
 
 interface BackendVersionInfo {
   name: string
@@ -93,6 +108,21 @@ export default function Settings() {
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
+  })
+  const [updatingPassword, setUpdatingPassword] = useState(false)
+
+  // Registered System Users State (for Continue with Google & Login whitelist)
+  const [registeredUsers, setRegisteredUsers] = useState<RegisteredUserItem[]>([])
+  const [loadingUsers, setLoadingUsers] = useState(false)
+  const [registeringUser, setRegisteringUser] = useState(false)
+  const [showNewUserPassword, setShowNewUserPassword] = useState(false)
+  const [currentUserId, setCurrentUserId] = useState<number>(0)
+  const [newUserForm, setNewUserForm] = useState({
+    first_name: "",
+    last_name: "",
+    email: "",
+    password: "",
+    role_id: 2,
   })
 
   // System & AI State
@@ -203,7 +233,76 @@ export default function Settings() {
     }, 300)
   }
 
-  const handlePasswordUpdate = (e: React.FormEvent) => {
+  const fetchRegisteredUsers = useCallback(async () => {
+    setLoadingUsers(true)
+    try {
+      const res = await api.get("/auth/users")
+      if (Array.isArray(res.data)) {
+        setRegisteredUsers(res.data)
+      }
+    } catch {
+      // Non-blocking fallback
+    } finally {
+      setLoadingUsers(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("user")
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed?.id) setCurrentUserId(Number(parsed.id))
+      }
+    } catch {}
+    if (activeTab === "security") {
+      fetchRegisteredUsers()
+    }
+  }, [activeTab, fetchRegisteredUsers])
+
+  const handleRegisterNewUser = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newUserForm.first_name.trim() || !newUserForm.last_name.trim() || !newUserForm.email.trim()) {
+      triggerToast("Pakikumpleto ang pangalan at email address ng bagong account.", "error")
+      return
+    }
+    if (newUserForm.password.length < 6) {
+      triggerToast("Dapat ay hindi bababa sa 6 characters ang initial password.", "error")
+      return
+    }
+    setRegisteringUser(true)
+    try {
+      const res = await api.post("/auth/register", {
+        first_name: newUserForm.first_name.trim(),
+        last_name: newUserForm.last_name.trim(),
+        email: newUserForm.email.trim().toLowerCase(),
+        password: newUserForm.password,
+        role_id: Number(newUserForm.role_id),
+      })
+      setNewUserForm({ first_name: "", last_name: "", email: "", password: "", role_id: 2 })
+      triggerToast(
+        res.data?.message || "Matagumpay na na-register ang email! Maaari na itong gamitin sa Login at Continue with Google."
+      )
+      fetchRegisteredUsers()
+    } catch (err: any) {
+      triggerToast(err.response?.data?.error || "Hindi mai-register ang bagong account.", "error")
+    } finally {
+      setRegisteringUser(false)
+    }
+  }
+
+  const handleDeleteRegisteredUser = async (u: RegisteredUserItem) => {
+    if (!window.confirm(`Alisin ang access ng '${u.email}' sa AgriTrack AI?`)) return
+    try {
+      const res = await api.delete(`/auth/users/${u.id}`)
+      triggerToast(res.data?.message || `Tinanggal na ang access ng ${u.email}.`)
+      fetchRegisteredUsers()
+    } catch (err: any) {
+      triggerToast(err.response?.data?.error || "Hindi matanggal ang account.", "error")
+    }
+  }
+
+  const handlePasswordUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (!securityForm.currentPassword.trim()) {
@@ -226,8 +325,19 @@ export default function Settings() {
       return
     }
 
-    setSecurityForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
-    triggerToast("Matagumpay na nabago ang iyong account password!")
+    setUpdatingPassword(true)
+    try {
+      const res = await api.put("/auth/change-password", {
+        current_password: securityForm.currentPassword,
+        new_password: securityForm.newPassword,
+      })
+      setSecurityForm({ currentPassword: "", newPassword: "", confirmPassword: "" })
+      triggerToast(res.data?.message || "Matagumpay na nabago ang iyong account password!")
+    } catch (err: any) {
+      triggerToast(err.response?.data?.error || "Hindi ma-update ang password.", "error")
+    } finally {
+      setUpdatingPassword(false)
+    }
   }
 
   const toggleNotif = (key: keyof typeof notifications) => {
@@ -685,130 +795,309 @@ export default function Settings() {
             </Card>
           )}
 
-          {/* TAB 3: SECURITY & PASSWORD */}
+          {/* TAB 3: SECURITY, REGISTERED ACCOUNTS & PASSWORD */}
           {activeTab === "security" && (
-            <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-              <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
-                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-xs uppercase tracking-wider">
-                  <ShieldCheck className="h-4 w-4" /> Proteksyon at Login
-                </div>
-                <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                  Seguridad ng Account & Password
-                </CardTitle>
-                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-                  Baguhin ang iyong password at pamahalaan ang antas ng proteksyon ng inyong farm account.
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent className="p-6 space-y-6">
-                {/* Active Role Card */}
-                <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/40 dark:border-blue-900/40 dark:bg-blue-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-blue-500 text-white shadow-md">
-                      <User className="h-5 w-5" />
-                    </div>
+            <div className="space-y-6">
+              {/* Registered Accounts Whitelist Card (Required for Continue with Google) */}
+              <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Kasalukuyang Nakalog-in na Account</p>
-                      <p className="font-bold text-slate-900 dark:text-white text-base">
-                        {farmData.email}
-                      </p>
+                      <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs uppercase tracking-wider">
+                        <Users className="h-4 w-4" /> Authorized Accounts & Google Sign-In
+                      </div>
+                      <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                        Mga Rehistradong Email sa System
+                      </CardTitle>
+                      <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                        Tanging ang mga email / Gmail address na nakarehistro dito ang pinapayagang pumasok gamit ang{" "}
+                        <strong>Email Login</strong> o <strong>Continue with Google</strong>.
+                      </CardDescription>
                     </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={fetchRegisteredUsers}
+                      disabled={loadingUsers}
+                      className="self-start sm:self-center text-xs gap-1.5"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loadingUsers ? "animate-spin" : ""}`} />
+                      Refresh
+                    </Button>
                   </div>
-                  <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
-                    Role: FarmWorker / Administrator
-                  </span>
-                </div>
+                </CardHeader>
 
-                <form onSubmit={handlePasswordUpdate} className="space-y-4 max-w-lg">
-                  <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                    <KeyRound className="h-4 w-4 text-emerald-500" />
-                    Baguhin ang Password
-                  </h3>
-
-                  {/* Current Password */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="currentPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Kasalukuyang Password (Current Password)
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="currentPassword"
-                        type={showCurrentPassword ? "text" : "password"}
-                        value={securityForm.currentPassword}
-                        onChange={(e) => setSecurityForm({ ...securityForm, currentPassword: e.target.value })}
-                        placeholder="••••••••"
-                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                      >
-                        {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* New Password */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="newPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Bagong Password (New Password)
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="newPassword"
-                        type={showNewPassword ? "text" : "password"}
-                        value={securityForm.newPassword}
-                        onChange={(e) => setSecurityForm({ ...securityForm, newPassword: e.target.value })}
-                        placeholder="••••••••"
-                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                      >
-                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Confirm Password */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="confirmPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Kumpirmahin ang Bagong Password
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="confirmPassword"
-                        type={showConfirmPassword ? "text" : "password"}
-                        value={securityForm.confirmPassword}
-                        onChange={(e) => setSecurityForm({ ...securityForm, confirmPassword: e.target.value })}
-                        placeholder="••••••••"
-                        className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                      >
-                        {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <Button
-                    type="submit"
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-md shadow-emerald-950/20"
+                <CardContent className="p-6 space-y-6">
+                  {/* Register New Email Form */}
+                  <form
+                    onSubmit={handleRegisterNewUser}
+                    className="p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/30 dark:bg-emerald-950/15 space-y-4"
                   >
-                    I-update ang Password
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <UserPlus className="h-4 w-4 text-emerald-500" />
+                      Mag-register ng Bagong Authorized Email / Gmail Account
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">First Name</Label>
+                        <Input
+                          value={newUserForm.first_name}
+                          onChange={(e) => setNewUserForm({ ...newUserForm, first_name: e.target.value })}
+                          placeholder="Juan"
+                          className="h-9 text-sm bg-white dark:bg-slate-800"
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Last Name</Label>
+                        <Input
+                          value={newUserForm.last_name}
+                          onChange={(e) => setNewUserForm({ ...newUserForm, last_name: e.target.value })}
+                          placeholder="Dela Cruz"
+                          className="h-9 text-sm bg-white dark:bg-slate-800"
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Email / Gmail Address
+                        </Label>
+                        <Input
+                          type="email"
+                          value={newUserForm.email}
+                          onChange={(e) => setNewUserForm({ ...newUserForm, email: e.target.value })}
+                          placeholder="juan@gmail.com"
+                          className="h-9 text-sm bg-white dark:bg-slate-800"
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Initial Password (min. 6 chars)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            type={showNewUserPassword ? "text" : "password"}
+                            value={newUserForm.password}
+                            onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
+                            placeholder="••••••••"
+                            className="h-9 text-sm bg-white dark:bg-slate-800 pr-9"
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowNewUserPassword(!showNewUserPassword)}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                          >
+                            {showNewUserPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Access Role</Label>
+                        <select
+                          value={newUserForm.role_id}
+                          onChange={(e) => setNewUserForm({ ...newUserForm, role_id: Number(e.target.value) })}
+                          className="w-full h-9 px-3 rounded-md border border-slate-200 bg-white text-slate-900 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        >
+                          <option value={2}>FarmWorker (Standard)</option>
+                          <option value={1}>SuperAdmin (Full Access)</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-end">
+                        <Button
+                          type="submit"
+                          disabled={registeringUser}
+                          className="w-full h-9 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs"
+                        >
+                          <UserPlus className="h-3.5 w-3.5 mr-1.5" />
+                          {registeringUser ? "Nire-register..." : "Register Account"}
+                        </Button>
+                      </div>
+                    </div>
+                  </form>
+
+                  {/* Registered Users List */}
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Registered System Users ({registeredUsers.length})
+                    </p>
+                    <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                      {registeredUsers.length === 0 ? (
+                        <div className="p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                          {loadingUsers ? "Naglo-load ng mga rehistradong account..." : "Walang nahanap na account."}
+                        </div>
+                      ) : (
+                        registeredUsers.map((u) => {
+                          const fullName = `${u.first_name || ""} ${u.last_name || ""}`.trim() || "System User"
+                          const isSelf = u.id === currentUserId
+                          const isSuperAdmin = u.role_id === 1 || u.role?.name === "SuperAdmin"
+                          return (
+                            <div
+                              key={u.id}
+                              className="p-3.5 bg-white dark:bg-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="h-9 w-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
+                                  {fullName.charAt(0).toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                      {fullName}
+                                    </p>
+                                    {isSelf && (
+                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                        Ikaw (Active)
+                                      </span>
+                                    )}
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                        isSuperAdmin
+                                          ? "bg-purple-500/15 text-purple-700 dark:text-purple-300"
+                                          : "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                                      }`}
+                                    >
+                                      {isSuperAdmin ? "SuperAdmin" : "FarmWorker"}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">
+                                    {u.email}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {!isSelf && registeredUsers.length > 1 && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleDeleteRegisteredUser(u)}
+                                  className="self-end sm:self-center h-8 px-2.5 text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/40 text-xs"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                  Alisin
+                                </Button>
+                              )}
+                            </div>
+                          )
+                        })
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Change Password Card */}
+              <Card className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                <CardHeader className="bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-4">
+                  <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-xs uppercase tracking-wider">
+                    <ShieldCheck className="h-4 w-4" /> Proteksyon at Password
+                  </div>
+                  <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                    Baguhin ang Password ng Iyong Account
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                    Baguhin ang password ng kasalukuyang naka-sign in na account ({farmData.email}).
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="p-6 space-y-6">
+                  <form onSubmit={handlePasswordUpdate} className="space-y-4 max-w-lg">
+                    {/* Current Password */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="currentPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Kasalukuyang Password (Current Password)
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="currentPassword"
+                          type={showCurrentPassword ? "text" : "password"}
+                          value={securityForm.currentPassword}
+                          onChange={(e) => setSecurityForm({ ...securityForm, currentPassword: e.target.value })}
+                          placeholder="••••••••"
+                          className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        >
+                          {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* New Password */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="newPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Bagong Password (New Password)
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="newPassword"
+                          type={showNewPassword ? "text" : "password"}
+                          value={securityForm.newPassword}
+                          onChange={(e) => setSecurityForm({ ...securityForm, newPassword: e.target.value })}
+                          placeholder="••••••••"
+                          className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        >
+                          {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Confirm Password */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="confirmPassword" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Kumpirmahin ang Bagong Password
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="confirmPassword"
+                          type={showConfirmPassword ? "text" : "password"}
+                          value={securityForm.confirmPassword}
+                          onChange={(e) => setSecurityForm({ ...securityForm, confirmPassword: e.target.value })}
+                          placeholder="••••••••"
+                          className="h-10 text-sm border-slate-200 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-white pr-10"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        >
+                          {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={updatingPassword}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-md shadow-emerald-950/20"
+                    >
+                      <KeyRound className="h-4 w-4 mr-2" />
+                      {updatingPassword ? "Ina-update..." : "I-update ang Password"}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
           )}
 
           {/* TAB 4: SYSTEM & VERSIONING */}

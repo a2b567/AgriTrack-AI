@@ -116,11 +116,16 @@ func NewRouter(serveStatic bool) *gin.Engine {
 		authRoutes := v1.Group("/auth")
 		{
 			authRoutes.GET("/config", authHandler.GetAuthConfig)
-			authRoutes.POST("/register", authHandler.Register)
 			authRoutes.POST("/login", authHandler.Login)
 			authRoutes.POST("/google", authHandler.GoogleLogin)
 			authRoutes.POST("/forgot-password", authHandler.ForgotPassword)
 			authRoutes.POST("/reset-password", authHandler.ResetPassword)
+
+			// Protected account management routes (only authenticated system users can register/manage accounts)
+			authRoutes.POST("/register", middleware.JWTAuth(), authHandler.Register)
+			authRoutes.GET("/users", middleware.JWTAuth(), authHandler.ListUsers)
+			authRoutes.DELETE("/users/:id", middleware.JWTAuth(), authHandler.DeleteUser)
+			authRoutes.PUT("/change-password", middleware.JWTAuth(), authHandler.ChangePassword)
 		}
 
 		// Analytics Routes

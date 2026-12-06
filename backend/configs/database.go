@@ -48,40 +48,67 @@ func SeedDefaultRoles(db *gorm.DB) error {
 }
 
 func SeedDefaultUsers(db *gorm.DB) error {
-	var userCount int64
-	if err := db.Model(&domain.User{}).Where("email = ?", "farmer@agritrack.ai").Count(&userCount).Error; err == nil && userCount > 0 {
-		return nil
-	}
-
 	if err := SeedDefaultRoles(db); err != nil {
 		return err
 	}
 
-	var existing domain.User
-	if err := db.Where("email = ?", "farmer@agritrack.ai").First(&existing).Error; err == nil {
-		return nil
+	var workerRole domain.Role
+	workerRoleID := uint(2)
+	if err := db.Where("name = ?", "FarmWorker").First(&workerRole).Error; err == nil {
+		workerRoleID = workerRole.ID
 	}
 
-	var role domain.Role
-	roleID := uint(2)
-	if err := db.Where("name = ?", "FarmWorker").First(&role).Error; err == nil {
-		roleID = role.ID
+	var adminRole domain.Role
+	adminRoleID := uint(1)
+	if err := db.Where("name = ?", "SuperAdmin").First(&adminRole).Error; err == nil {
+		adminRoleID = adminRole.ID
 	}
 
-	hashedPassword, err := utils.HashPassword("Password123")
-	if err != nil {
-		return err
+	defaultAccounts := []struct {
+		FirstName string
+		LastName  string
+		Email     string
+		Password  string
+		RoleID    uint
+	}{
+		{
+			FirstName: "Farmer",
+			LastName:  "Demo",
+			Email:     "farmer@agritrack.ai",
+			Password:  "Password123",
+			RoleID:    workerRoleID,
+		},
+		{
+			FirstName: "AgriTrack",
+			LastName:  "Admin",
+			Email:     "agritrackai@gmail.com",
+			Password:  "12231998agritrack",
+			RoleID:    adminRoleID,
+		},
 	}
 
-	user := &domain.User{
-		FirstName:    "Farmer",
-		LastName:     "Demo",
-		Email:        "farmer@agritrack.ai",
-		PasswordHash: hashedPassword,
-		RoleID:       roleID,
+	for _, acc := range defaultAccounts {
+		var count int64
+		if err := db.Model(&domain.User{}).Where("LOWER(email) = LOWER(?)", acc.Email).Count(&count).Error; err == nil && count > 0 {
+			continue
+		}
+		hashedPassword, err := utils.HashPassword(acc.Password)
+		if err != nil {
+			return err
+		}
+		u := &domain.User{
+			FirstName:    acc.FirstName,
+			LastName:     acc.LastName,
+			Email:        acc.Email,
+			PasswordHash: hashedPassword,
+			RoleID:       acc.RoleID,
+		}
+		if err := db.Create(u).Error; err != nil {
+			return err
+		}
 	}
 
-	return db.Create(user).Error
+	return nil
 }
 
 func SeedDefaultMedicines(db *gorm.DB) error {

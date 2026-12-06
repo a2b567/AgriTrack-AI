@@ -8,8 +8,8 @@ export interface ReleaseNote {
 
 export const SYSTEM_VERSION = {
   name: "AgriTrack AI",
-  version: "2.6.0",
-  tag: "v2.6.0",
+  version: "2.6.1",
+  tag: "v2.6.1",
   apiVersion: "v1",
   releaseDate: "2026-12-06",
   channel: "Production",
@@ -18,13 +18,14 @@ export const SYSTEM_VERSION = {
 
 export const SYSTEM_CHANGELOG: ReleaseNote[] = [
   {
-    version: "v2.6.0",
+    version: "v2.6.1",
     date: "2026-12-06",
-    label: "Forgot Password SMTP & 6-Digit OTP Recovery",
+    label: "Registered-Only Google Sign-In & Forgot Password SMTP",
     badge: "Latest",
     highlights: [
-      "Added Forgot Password email recovery via Gmail SMTP (agritrackai@gmail.com) with 15-minute 6-digit verification codes and direct reset links.",
-      "Added 2-step Forgot Password & Reset Password modal on Login protected by Google reCAPTCHA v2 and 5-attempt brute-force lockout.",
+      "Restricted Continue with Google so only pre-registered system emails are allowed to sign in (blocks unregistered Google accounts).",
+      "Added Authorized Accounts manager & live password change in Settings -> Security & Login.",
+      "Added Forgot Password email recovery via Gmail SMTP (agritrackai@gmail.com) with 15-minute 6-digit verification codes.",
     ],
   },
   {
