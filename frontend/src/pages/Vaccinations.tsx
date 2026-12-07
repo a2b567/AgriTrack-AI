@@ -5,7 +5,6 @@ import {
   Syringe,
   Plus,
   Search,
-  Radio,
   Pill,
   Calendar,
   CheckCircle2,
@@ -685,7 +684,6 @@ export default function Vaccinations() {
     const headers = [
       "ID",
       "Animal Code",
-      "Animal RFID",
       "Species",
       "Treatment / Medicine",
       "Medicine Type",
@@ -698,7 +696,6 @@ export default function Vaccinations() {
     const rows = filteredRecords.map((v) => [
       v.id,
       `"${v.animal?.animal_code || v.animal_id}"`,
-      `"${v.animal?.rfid_number || ""}"`,
       `"${v.animal?.species || ""}"`,
       `"${v.vaccine_name || ""}"`,
       `"${v.vaccine_type || ""}"`,
@@ -759,27 +756,27 @@ export default function Vaccinations() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
-                <Radio className="h-3.5 w-3.5 text-indigo-500 animate-pulse" />
-                Quick Scan & Administer
+                <Camera className="h-3.5 w-3.5 text-indigo-500" />
+                Quick Scan &amp; Administer
               </div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
                 Scan Animal Tag to Give Medicine
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md hidden md:block">
-              Compatible sa physical RFID wand, barcode scanner, o phone camera. Agad bubukas ang pagtatala ng gamot.
+              Gamitin ang phone camera (QR / Barcode) o i-type ang Animal Code. Agad bubukas ang pagtatala ng gamot.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-indigo-100 dark:border-indigo-950/60">
-            {/* Quick Type / Wand Input */}
+            {/* Quick Type Input */}
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
                 id="quickTagSearch"
                 name="quickTagSearch"
                 autoComplete="off"
-                placeholder="I-scan o i-type ang Animal Code / RFID (e.g. 001)..."
+                placeholder="I-type o i-scan ang Animal Code (e.g. COW-001)..."
                 value={tagSearchInput}
                 onChange={(e) => setTagSearchInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -920,7 +917,7 @@ export default function Vaccinations() {
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
-                placeholder="Search by animal code, RFID, medicine name, or notes..."
+                placeholder="Search by animal code, medicine name, or notes..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 border-slate-300 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -1100,11 +1097,6 @@ export default function Vaccinations() {
                                 <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {v.animal?.species || "Livestock"} {v.animal?.breed ? `• ${v.animal.breed}` : ""}
                                 </div>
-                                {v.animal?.rfid_number && (
-                                  <span className="text-[11px] font-mono text-slate-400">
-                                    RFID: {v.animal.rfid_number}
-                                  </span>
-                                )}
                               </div>
                             </div>
                           </td>
@@ -1284,11 +1276,6 @@ export default function Vaccinations() {
                         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium mt-0.5">
                           {scannedAnimal.species} • {scannedAnimal.breed || "Standard Breed"} • {scannedAnimal.gender === "Female" ? "♀ Babae" : "♂ Lalaki"}
                         </p>
-                        {scannedAnimal.rfid_number && (
-                          <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                            RFID: {scannedAnimal.rfid_number}
-                          </p>
-                        )}
                       </div>
                       <div className="h-9 w-9 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0 shadow-sm">
                         <CheckCircle2 className="h-5 w-5" />
@@ -1346,7 +1333,7 @@ export default function Vaccinations() {
                           id="modalScanTagInput"
                           name="modalScanTagInput"
                           autoComplete="off"
-                          placeholder="I-scan ang RFID o i-type ang Animal Code (e.g. 010)..."
+                          placeholder="I-type ang Animal Code (e.g. COW-010)..."
                           value={tagSearchInput}
                           onChange={(e) => setTagSearchInput(e.target.value)}
                           onKeyDown={(e) => {

@@ -8,20 +8,30 @@ export interface ReleaseNote {
 
 export const SYSTEM_VERSION = {
   name: "AgriTrack AI",
-  version: "2.6.1",
-  tag: "v2.6.1",
+  version: "2.6.2",
+  tag: "v2.6.2",
   apiVersion: "v1",
-  releaseDate: "2026-12-06",
+  releaseDate: "2026-12-07",
   channel: "Production",
   developer: "Rey Tristan Salvador",
 } as const
 
 export const SYSTEM_CHANGELOG: ReleaseNote[] = [
   {
+    version: "v2.6.2",
+    date: "2026-12-07",
+    label: "QR & Barcode Only Workflow (Removed RFID Hardware UI)",
+    badge: "Latest",
+    highlights: [
+      "Removed physical RFID wand scanner card and all RFID tag inputs/columns across Scanner, Livestock, Animal Profile, Medical & Health, and Breeding.",
+      "Streamlined animal identification around Camera QR / Barcode scanning and Animal Codes.",
+    ],
+  },
+  {
     version: "v2.6.1",
     date: "2026-12-06",
     label: "Registered-Only Google Sign-In & Forgot Password SMTP",
-    badge: "Latest",
+    badge: "Feature",
     highlights: [
       "Restricted Continue with Google so only pre-registered system emails are allowed to sign in (blocks unregistered Google accounts).",
       "Added Authorized Accounts manager & live password change in Settings -> Security & Login.",

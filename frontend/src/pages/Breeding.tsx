@@ -1198,12 +1198,6 @@ export default function Breeding() {
                             {selectedFemale.breeding_status || selectedFemale.health_status || "Healthy"}
                           </span>
                         </div>
-                        <div>
-                          <span className="text-slate-400 block text-[10px]">RFID Tag:</span>
-                          <span className="font-mono text-slate-600 dark:text-slate-300 text-[11px]">
-                            {selectedFemale.rfid_number || "None"}
-                          </span>
-                        </div>
                       </div>
                     </div>
                   ) : (
@@ -1326,12 +1320,6 @@ export default function Breeding() {
                               <span className="text-slate-400 block text-[10px]">Status:</span>
                               <span className="font-semibold text-amber-600 dark:text-amber-400">
                                 {selectedMale.breeding_status || "Barako"}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-slate-400 block text-[10px]">RFID Tag:</span>
-                              <span className="font-mono text-slate-600 dark:text-slate-300 text-[11px]">
-                                {selectedMale.rfid_number || "None"}
                               </span>
                             </div>
                           </div>

@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Tractor, QrCode, ArrowLeft, Scale, Plus, X, Radio, Pencil, Download, Camera, Trash2, AlertTriangle } from "lucide-react"
+import { Tractor, QrCode, ArrowLeft, Scale, Plus, X, Pencil, Download, Camera, Trash2, AlertTriangle } from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 import { QRCodeSVG } from "qrcode.react"
 import html2canvas from "html2canvas"
@@ -299,8 +299,6 @@ export default function LivestockProfile() {
                 <span>Age: <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{calculateAge(animal.birth_date)}</strong></span>
                 <span>•</span>
                 <span>Timbang: <strong className="text-slate-800 dark:text-slate-200">{animal.weight ? `${animal.weight.toFixed(1)} kg` : "Not weighed"}</strong></span>
-                <span>•</span>
-                <span>RFID: <strong className="font-mono text-slate-800 dark:text-slate-200">{animal.rfid_number || "None"}</strong></span>
               </div>
             </div>
           </div>
@@ -367,10 +365,6 @@ export default function LivestockProfile() {
                     {animal.weight ? `${animal.weight.toFixed(1)} kg` : "—"}
                   </p>
                 </div>
-                <div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">RFID Tag Number</p>
-                  <p className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{animal.rfid_number || "None"}</p>
-                </div>
                 <div className="col-span-2">
                   <p className="text-xs text-slate-500 dark:text-slate-400">Status</p>
                   <span className={`mt-1 inline-block rounded-full border px-3 py-0.5 text-xs font-semibold ${getStatusBadgeClass(animal.health_status)}`}>
@@ -411,12 +405,12 @@ export default function LivestockProfile() {
             </CardContent>
           </Card>
 
-          {/* RFID Activity Log */}
+          {/* Activity & Scan Log */}
           <Card className="shadow-sm border-none dark:bg-slate-800">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-violet-500">
-                <Radio className="h-5 w-5" />
-                RFID Activity Log
+                <QrCode className="h-5 w-5" />
+                Activity &amp; Scan Log
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -451,7 +445,7 @@ export default function LivestockProfile() {
               </CardHeader>
               <CardContent className="flex flex-col items-center justify-center py-6">
                 <div className="w-44 h-44 bg-white flex items-center justify-center rounded-xl mb-4 shadow-sm border border-slate-200 p-2">
-                  <QRCodeSVG value={animal.rfid_number || animal.animal_code} size={144} />
+                  <QRCodeSVG value={animal.animal_code} size={144} />
                 </div>
                 <p className="text-base font-bold text-center text-slate-800 dark:text-slate-100">{animal.animal_code}</p>
                 <p className="text-xs text-center text-slate-500">{animal.species} • {animal.breed || "Livestock"}</p>
@@ -685,19 +679,6 @@ export default function LivestockProfile() {
                     </span>
                   </div>
                 </div>
-              </div>
-
-              {/* RFID Tag */}
-              <div className="space-y-2">
-                <Label htmlFor="editRfidNumber" className="text-slate-200">RFID Tag</Label>
-                <Input
-                  id="editRfidNumber"
-                  name="rfid_number"
-                  value={editFormData.rfid_number}
-                  onChange={(e) => setEditFormData({ ...editFormData, rfid_number: e.target.value })}
-                  placeholder="Scan or type RFID..."
-                  className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400"
-                />
               </div>
 
               <div className="pt-4 flex justify-end gap-3 border-t border-slate-700/80">

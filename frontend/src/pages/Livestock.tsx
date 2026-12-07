@@ -72,13 +72,12 @@ export default function LivestockPage() {
   }, [])
 
   useEffect(() => {
-    const rfidParam = searchParams.get("rfid")
-    if (rfidParam) {
-      const clean = rfidParam.trim()
+    const codeParam = searchParams.get("code") || searchParams.get("rfid")
+    if (codeParam) {
+      const clean = codeParam.trim()
       setFormData(prev => ({
         ...prev,
         animal_code: clean,
-        rfid_number: clean,
       }))
       setShowAddModal(true)
     }
@@ -197,27 +196,24 @@ export default function LivestockPage() {
     } catch (error: any) {
       console.error("Failed to add animal", error)
       const errDetail = error.response?.data?.details || error.response?.data?.error
-      if (errDetail && errDetail.toLowerCase().includes("rfid")) {
-        alert("Error: The RFID tag number is already assigned to another animal.")
-      } else if (errDetail && errDetail.toLowerCase().includes("code")) {
+      if (errDetail && errDetail.toLowerCase().includes("code")) {
         alert("Error: The Animal Code is already in use. Please use a unique Code.")
       } else if (errDetail) {
         alert(`Error adding animal: ${errDetail}`)
       } else {
-        alert("Error adding animal. Make sure the Code and RFID are unique.")
+        alert("Error adding animal. Make sure the Animal Code is unique.")
       }
     }
   }
 
   const exportToCSV = () => {
-    const headers = ["ID", "Code", "RFID", "Species", "Breed", "Gender", "Birth Date", "Age", "Weight (kg)", "Status"]
+    const headers = ["ID", "Animal Code", "Species", "Breed", "Gender", "Birth Date", "Age", "Weight (kg)", "Status"]
     const csvContent = [
       headers.join(","),
       ...animals.map(a =>
         [
           a.id,
           `"${a.animal_code || ""}"`,
-          `"${a.rfid_number || ""}"`,
           `"${a.species || ""}"`,
           `"${a.breed || ""}"`,
           `"${a.gender || ""}"`,
@@ -284,8 +280,8 @@ export default function LivestockPage() {
                 id="searchAnimals"
                 name="searchAnimals"
                 autoComplete="off"
-                aria-label="Search by code, RFID, breed, or status"
-                placeholder="Search by code, RFID, species, breed..."
+                aria-label="Search by code, species, breed, or status"
+                placeholder="Search by animal code, species, breed..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 border-slate-300 bg-slate-50 text-slate-800 placeholder:text-slate-500 focus-visible:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
@@ -362,11 +358,6 @@ export default function LivestockPage() {
                           <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                             {animal.species} • {animal.breed || "Standard"}
                           </div>
-                          {animal.rfid_number && (
-                            <div className="text-[11px] font-mono text-slate-400">
-                              RFID: {animal.rfid_number}
-                            </div>
-                          )}
                         </div>
                       </div>
 
@@ -423,7 +414,7 @@ export default function LivestockPage() {
                 <table className="w-full text-sm text-left">
                   <thead className="text-xs uppercase border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Animal &amp; RFID</th>
+                      <th className="px-4 py-3 font-semibold">Animal Tag / Code</th>
                       <th className="px-4 py-3 font-semibold">Species, Breed &amp; Gender</th>
                       <th className="px-4 py-3 font-semibold">Age (DOB)</th>
                       <th className="px-4 py-3 font-semibold">Weight</th>
@@ -455,9 +446,6 @@ export default function LivestockPage() {
                                     ({animal.animal_name})
                                   </span>
                                 )}
-                              </span>
-                              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                                RFID: {animal.rfid_number || "None"}
                               </span>
                             </div>
                           </div>
@@ -601,31 +589,18 @@ export default function LivestockPage() {
                 </div>
               </div>
 
-              {/* Code & RFID */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="animal_code" className="text-slate-200">Animal Code *</Label>
-                  <Input
-                    id="animal_code"
-                    name="animal_code"
-                    value={formData.animal_code}
-                    onChange={handleInputChange}
-                    required
-                    placeholder="e.g. COW-001"
-                    className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="rfid_number" className="text-slate-200">RFID Tag</Label>
-                  <Input
-                    id="rfid_number"
-                    name="rfid_number"
-                    value={formData.rfid_number}
-                    onChange={handleInputChange}
-                    placeholder="Scan or type RFID..."
-                    className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400"
-                  />
-                </div>
+              {/* Animal Code */}
+              <div className="space-y-2">
+                <Label htmlFor="animal_code" className="text-slate-200">Animal Code / Ear Tag *</Label>
+                <Input
+                  id="animal_code"
+                  name="animal_code"
+                  value={formData.animal_code}
+                  onChange={handleInputChange}
+                  required
+                  placeholder="e.g. COW-001"
+                  className="border-slate-600 bg-slate-800 text-white placeholder:text-slate-400"
+                />
               </div>
 
               {/* Species & Breed */}
