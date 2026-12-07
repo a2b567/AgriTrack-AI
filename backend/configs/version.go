@@ -7,7 +7,7 @@ import (
 
 const (
 	AppName        = "AgriTrack AI"
-	AppVersion     = "2.6.2"
+	AppVersion     = "2.7.0"
 	APIVersion     = "v1"
 	AppReleaseDate = "2026-12-07"
 	AppDeveloper   = "Rey Tristan Salvador"

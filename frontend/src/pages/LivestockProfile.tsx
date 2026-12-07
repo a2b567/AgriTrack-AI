@@ -5,7 +5,23 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Tractor, QrCode, ArrowLeft, Scale, Plus, X, Pencil, Download, Camera, Trash2, AlertTriangle } from "lucide-react"
+import {
+  Tractor,
+  QrCode,
+  ArrowLeft,
+  Scale,
+  Plus,
+  X,
+  Pencil,
+  Download,
+  Camera,
+  Trash2,
+  AlertTriangle,
+  Syringe,
+  Pill,
+  Calendar,
+  Clock,
+} from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 import { QRCodeSVG } from "qrcode.react"
 import html2canvas from "html2canvas"
@@ -22,6 +38,8 @@ export default function LivestockProfile() {
   const [animal, setAnimal] = useState<any>(null)
   const [weightRecords, setWeightRecords] = useState<any[]>([])
   const [activities, setActivities] = useState<any[]>([])
+  const [vaccinations, setVaccinations] = useState<any[]>([])
+  const [medTypeFilter, setMedTypeFilter] = useState<string>("ALL")
   const [loading, setLoading] = useState(true)
 
   const [showWeightModal, setShowWeightModal] = useState(false)
@@ -51,6 +69,7 @@ export default function LivestockProfile() {
       fetchAnimal()
       fetchWeights()
       fetchActivities()
+      fetchAnimalVaccinations()
     }
   }, [id])
 
@@ -81,6 +100,47 @@ export default function LivestockProfile() {
     } catch (error) {
       console.error("Failed to fetch activities", error)
     }
+  }
+
+  const fetchAnimalVaccinations = async () => {
+    try {
+      const res = await api.get(`/vaccinations/animal/${id}`)
+      setVaccinations(Array.isArray(res.data) ? res.data : [])
+    } catch (error) {
+      console.error("Failed to fetch animal vaccinations", error)
+    }
+  }
+
+  const exportAnimalHealthCSV = () => {
+    if (!animal) return
+    const headers = [
+      "Animal Code",
+      "Species",
+      "Gamot / Bakuna (Naiturok)",
+      "Uri ng Gamot",
+      "Dosis",
+      "Petsa at Oras Naiturok",
+      "Susunod na Schedule",
+      "Notes",
+    ]
+    const rows = vaccinations.map((v) => [
+      `"${animal.animal_code || ""}"`,
+      `"${animal.species || ""}"`,
+      `"${(v.vaccine_name || "").replace(/"/g, '""')}"`,
+      `"${(v.vaccine_type || "General").replace(/"/g, '""')}"`,
+      `"${v.dose || 1} ${v.dose_unit || ""}"`,
+      `"${v.date_given ? new Date(v.date_given).toLocaleString() : ""}"`,
+      `"${v.next_due_date ? new Date(v.next_due_date).toLocaleDateString() : "None"}"`,
+      `"${(v.notes || "").replace(/"/g, '""')}"`,
+    ])
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(blob)
+    link.download = `${animal.animal_code}_mga_naiturok.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
   }
 
   const handleAddWeight = async (e: React.FormEvent) => {
@@ -304,6 +364,12 @@ export default function LivestockProfile() {
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
+            <Button
+              onClick={() => navigate(`/vaccinations?animal_id=${animal.id}`)}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shrink-0"
+            >
+              <Syringe className="h-4 w-4 mr-2" /> Turukan / Bigyan ng Gamot
+            </Button>
             <Button onClick={openEditModal} className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shrink-0">
               <Pencil className="h-4 w-4 mr-2" /> Edit Details
             </Button>
@@ -374,6 +440,227 @@ export default function LivestockProfile() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Mga Naiturok at Naipainom na Gamot (Per-Animal Medical & Injection Profile) */}
+          {(() => {
+            const medTypes = Array.from(
+              new Set(vaccinations.map((v) => v.vaccine_type || "General").filter(Boolean))
+            )
+            const filteredMeds =
+              medTypeFilter === "ALL"
+                ? vaccinations
+                : vaccinations.filter((v) => (v.vaccine_type || "General") === medTypeFilter)
+            const lastGiven = vaccinations.length > 0 ? vaccinations[0] : null
+            const upcomingList = vaccinations
+              .filter((v) => v.next_due_date)
+              .sort((a, b) => new Date(a.next_due_date).getTime() - new Date(b.next_due_date).getTime())
+            const nextScheduled = upcomingList[0] || null
+            const isOverdue =
+              nextScheduled?.next_due_date && new Date(nextScheduled.next_due_date).getTime() < Date.now()
+
+            return (
+              <Card className="shadow-sm border border-emerald-200/80 dark:border-emerald-900/40 bg-white dark:bg-slate-800 overflow-hidden">
+                <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700/70 bg-emerald-50/40 dark:bg-emerald-950/20 pb-4">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 text-lg">
+                      <Syringe className="h-5 w-5 text-emerald-500" />
+                      Mga Naiturok at Naipainom na Gamot ({vaccinations.length})
+                    </CardTitle>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Kumpletong talaan ng lahat ng bakuna, purga, vitamins, at antibiotics na naibigay kay{" "}
+                      <strong>{animal.animal_code}</strong>.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {vaccinations.length > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={exportAnimalHealthCSV}
+                        className="text-xs h-8"
+                      >
+                        <Download className="h-3.5 w-3.5 mr-1.5" /> Export CSV
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => navigate(`/vaccinations?animal_id=${animal.id}`)}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs h-8 font-semibold"
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Magtala ng Turok
+                    </Button>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-5 space-y-4">
+                  {/* Summary Strip */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Kabuuang Naiturok
+                      </p>
+                      <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
+                        {vaccinations.length}{" "}
+                        <span className="text-xs font-medium text-slate-500">
+                          {vaccinations.length === 1 ? "beses" : "na beses"}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Huling Naiturok
+                      </p>
+                      {lastGiven ? (
+                        <>
+                          <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300 truncate mt-0.5">
+                            {lastGiven.vaccine_name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {lastGiven.dose || 1} {lastGiven.dose_unit || "dose"} &bull;{" "}
+                            {new Date(lastGiven.date_given).toLocaleDateString()}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-sm font-semibold text-slate-400 mt-1">Wala pang naiturok</p>
+                      )}
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Susunod na Booster / Turok
+                      </p>
+                      {nextScheduled?.next_due_date ? (
+                        <>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">
+                              {new Date(nextScheduled.next_due_date).toLocaleDateString()}
+                            </p>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                isOverdue
+                                  ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              }`}
+                            >
+                              {isOverdue ? "Overdue" : "Scheduled"}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {nextScheduled.vaccine_name}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-sm font-semibold text-slate-400 mt-1">Walang naka-schedule</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Medicine Type Filter Pills */}
+                  {medTypes.length > 1 && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setMedTypeFilter("ALL")}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                          medTypeFilter === "ALL"
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300"
+                        }`}
+                      >
+                        Lahat ({vaccinations.length})
+                      </button>
+                      {medTypes.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setMedTypeFilter(t)}
+                          className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                            medTypeFilter === t
+                              ? "bg-emerald-600 text-white"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300"
+                          }`}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Injection History List */}
+                  {filteredMeds.length === 0 ? (
+                    <div className="text-center py-8 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                      <Syringe className="h-8 w-8 mx-auto text-slate-400 mb-2" />
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                        Wala pang naitatalang naiturok kay {animal.animal_code}.
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        I-click ang &ldquo;Magtala ng Turok&rdquo; upang irekord ang unang bakuna o gamot nito.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredMeds.map((v) => {
+                        const dt = v.date_given ? new Date(v.date_given) : null
+                        return (
+                          <div
+                            key={v.id}
+                            className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
+                                <Pill className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-bold text-sm text-slate-900 dark:text-white">
+                                    {v.vaccine_name}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50">
+                                    {v.vaccine_type || "General"}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                                    Dosis: {v.dose || 1} {v.dose_unit || "dose"}
+                                  </span>
+                                </div>
+                                {v.notes && (
+                                  <p className="text-xs text-slate-600 dark:text-slate-400 italic leading-relaxed">
+                                    &ldquo;{v.notes}&rdquo;
+                                  </p>
+                                )}
+                                {v.next_due_date && (
+                                  <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                                    <Calendar className="h-3 w-3" />
+                                    Next Booster / Due: {new Date(v.next_due_date).toLocaleDateString()}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {dt && (
+                              <div className="sm:text-right text-xs text-slate-500 dark:text-slate-400 shrink-0 pl-10 sm:pl-0">
+                                <div className="font-semibold text-slate-700 dark:text-slate-200 flex sm:justify-end items-center gap-1">
+                                  <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                                  {dt.toLocaleDateString()}
+                                </div>
+                                <div className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 flex sm:justify-end items-center gap-1 mt-0.5">
+                                  <Clock className="h-3 w-3" />
+                                  {dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )
+          })()}
 
           {/* Weight Monitoring */}
           <Card className="shadow-sm border-none dark:bg-slate-800">

@@ -8,8 +8,8 @@ export interface ReleaseNote {
 
 export const SYSTEM_VERSION = {
   name: "AgriTrack AI",
-  version: "2.6.2",
-  tag: "v2.6.2",
+  version: "2.7.0",
+  tag: "v2.7.0",
   apiVersion: "v1",
   releaseDate: "2026-12-07",
   channel: "Production",
@@ -18,10 +18,20 @@ export const SYSTEM_VERSION = {
 
 export const SYSTEM_CHANGELOG: ReleaseNote[] = [
   {
+    version: "v2.7.0",
+    date: "2026-12-07",
+    label: "Per-Animal Injection Profiles (Mga Naiturok sa Bawat Hayop / Kambing)",
+    badge: "Latest",
+    highlights: [
+      "Added full 'Mga Naiturok at Naipainom na Gamot' history, summary stats, CSV export, and '+ Turukan' shortcut on every Animal Profile (/livestock/:id).",
+      "Added 'Profile Bawat Hayop / Kambing' cards view with species filter in Medical & Health plus per-animal injection count badges in Livestock.",
+    ],
+  },
+  {
     version: "v2.6.2",
     date: "2026-12-07",
     label: "QR & Barcode Only Workflow (Removed RFID Hardware UI)",
-    badge: "Latest",
+    badge: "Feature",
     highlights: [
       "Removed physical RFID wand scanner card and all RFID tag inputs/columns across Scanner, Livestock, Animal Profile, Medical & Health, and Breeding.",
       "Streamlined animal identification around Camera QR / Barcode scanning and Animal Codes.",

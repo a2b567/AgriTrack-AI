@@ -154,6 +154,7 @@ func NewRouter(serveStatic bool) *gin.Engine {
 		{
 			vaccinationRoutes.POST("/", vaccinationHandler.Create)
 			vaccinationRoutes.GET("/", vaccinationHandler.GetAll)
+			vaccinationRoutes.GET("/animal/:id", vaccinationHandler.GetByAnimalID)
 			vaccinationRoutes.PUT("/:id", vaccinationHandler.Update)
 			vaccinationRoutes.DELETE("/:id", vaccinationHandler.Delete)
 		}

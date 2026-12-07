@@ -33,12 +33,43 @@ func (h *VaccinationHandler) Create(c *gin.Context) {
 }
 
 func (h *VaccinationHandler) GetAll(c *gin.Context) {
+	if animalIDStr := c.Query("animal_id"); animalIDStr != "" {
+		id, err := strconv.ParseUint(animalIDStr, 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid animal_id"})
+			return
+		}
+		records, err := h.service.GetVaccinationsByAnimalID(uint(id))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch animal vaccinations"})
+			return
+		}
+		c.JSON(http.StatusOK, records)
+		return
+	}
+
 	vaccinations, err := h.service.GetAllVaccinations()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch vaccinations"})
 		return
 	}
 	c.JSON(http.StatusOK, vaccinations)
+}
+
+func (h *VaccinationHandler) GetByAnimalID(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid animal ID"})
+		return
+	}
+
+	records, err := h.service.GetVaccinationsByAnimalID(uint(id))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch animal vaccinations"})
+		return
+	}
+	c.JSON(http.StatusOK, records)
 }
 
 func (h *VaccinationHandler) Update(c *gin.Context) {

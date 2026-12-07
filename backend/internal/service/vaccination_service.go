@@ -64,6 +64,10 @@ func (s *VaccinationService) GetAllVaccinations() ([]domain.Vaccination, error) 
 	return s.repo.GetAll()
 }
 
+func (s *VaccinationService) GetVaccinationsByAnimalID(animalID uint) ([]domain.Vaccination, error) {
+	return s.repo.GetByAnimalID(animalID)
+}
+
 func (s *VaccinationService) UpdateVaccination(id uint, input *domain.Vaccination) (*domain.Vaccination, error) {
 	existing, err := s.repo.FindByID(id)
 	if err != nil {

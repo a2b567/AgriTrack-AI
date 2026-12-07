@@ -23,6 +23,15 @@ func (r *VaccinationRepository) GetAll() ([]domain.Vaccination, error) {
 	return vaccinations, err
 }
 
+func (r *VaccinationRepository) GetByAnimalID(animalID uint) ([]domain.Vaccination, error) {
+	var vaccinations []domain.Vaccination
+	err := r.db.Preload("Animal").Preload("Medicine").
+		Where("animal_id = ?", animalID).
+		Order("date_given DESC, created_at DESC").
+		Find(&vaccinations).Error
+	return vaccinations, err
+}
+
 func (r *VaccinationRepository) FindByID(id uint) (*domain.Vaccination, error) {
 	var v domain.Vaccination
 	err := r.db.Preload("Animal").Preload("Medicine").First(&v, id).Error

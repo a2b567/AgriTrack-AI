@@ -137,6 +137,8 @@ export default function Vaccinations() {
   const [loading, setLoading] = useState(true)
 
   // Filter & Search
+  const [viewMode, setViewMode] = useState<"profiles" | "logs">("profiles")
+  const [speciesFilter, setSpeciesFilter] = useState<string>("ALL")
   const [searchQuery, setSearchQuery] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("ALL")
 
@@ -910,14 +912,77 @@ export default function Vaccinations() {
         </Card>
       </div>
 
-      {/* Main Table Card */}
+      {/* Main Table / Per-Animal Profiles Card */}
       <Card className="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-        <CardHeader className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
+        <CardHeader className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
+          {/* View Mode Toggle Tabs */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start">
+              <button
+                type="button"
+                onClick={() => setViewMode("profiles")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
+                  viewMode === "profiles"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                Profile Bawat Hayop / Kambing ({animals.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("logs")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
+                  viewMode === "logs"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                Lahat ng Medical Log ({vaccinations.length})
+              </button>
+            </div>
+
+            {viewMode === "profiles" && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {["ALL", ...Array.from(new Set(animals.map((a) => a.species).filter(Boolean)))].map((sp) => {
+                  const label =
+                    sp === "ALL"
+                      ? "Lahat ng Hayop"
+                      : sp === "Goat"
+                      ? "Goat (Kambing)"
+                      : sp === "Cattle"
+                      ? "Cattle (Baka)"
+                      : sp === "Pig"
+                      ? "Pig (Baboy)"
+                      : sp
+                  return (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => setSpeciesFilter(sp)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                        speciesFilter === sp
+                          ? "bg-indigo-600 text-white border-indigo-600"
+                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
-                placeholder="Search by animal code, medicine name, or notes..."
+                placeholder={
+                  viewMode === "profiles"
+                    ? "Hanapin ang hayop / kambing (hal. Kambing 02) o gamot na naiturok..."
+                    : "Search by animal code, medicine name, or notes..."
+                }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 border-slate-300 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -952,6 +1017,207 @@ export default function Vaccinations() {
               <Loader2 className="h-8 w-8 animate-spin mx-auto text-emerald-500 mb-2" />
               <p>Loading medical and health history...</p>
             </div>
+          ) : viewMode === "profiles" ? (
+            (() => {
+              const q = searchQuery.trim().toLowerCase()
+              const filteredProfiles = animals.filter((animal) => {
+                if (speciesFilter !== "ALL" && animal.species !== speciesFilter) return false
+                const animalRecords = vaccinations.filter((v) => v.animal_id === animal.id)
+                if (
+                  categoryFilter !== "ALL" &&
+                  !animalRecords.some((v) => (v.vaccine_type || "General") === categoryFilter)
+                ) {
+                  return false
+                }
+                if (!q) return true
+                const matchesAnimal =
+                  animal.animal_code?.toLowerCase().includes(q) ||
+                  animal.animal_name?.toLowerCase().includes(q) ||
+                  animal.species?.toLowerCase().includes(q) ||
+                  animal.breed?.toLowerCase().includes(q)
+                const matchesInjectedMed = animalRecords.some(
+                  (v) =>
+                    v.vaccine_name?.toLowerCase().includes(q) ||
+                    v.vaccine_type?.toLowerCase().includes(q) ||
+                    v.notes?.toLowerCase().includes(q)
+                )
+                return matchesAnimal || matchesInjectedMed
+              })
+
+              if (filteredProfiles.length === 0) {
+                return (
+                  <div className="text-center py-16 px-4">
+                    <div className="h-16 w-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
+                      <Tractor className="h-8 w-8" />
+                    </div>
+                    <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+                      Walang nahanap na profile ng hayop
+                    </h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                      Subukang palitan ang species filter o i-clear ang hinahanap sa search box.
+                    </p>
+                  </div>
+                )
+              }
+
+              return (
+                <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {filteredProfiles.map((animal) => {
+                    const animalShots = vaccinations
+                      .filter(
+                        (v) =>
+                          v.animal_id === animal.id &&
+                          (categoryFilter === "ALL" || (v.vaccine_type || "General") === categoryFilter)
+                      )
+                      .sort((a, b) => new Date(b.date_given).getTime() - new Date(a.date_given).getTime())
+
+                    return (
+                      <div
+                        key={animal.id}
+                        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40 p-4 sm:p-5 flex flex-col justify-between gap-4 hover:border-emerald-300 dark:hover:border-emerald-700/70 transition-colors shadow-sm"
+                      >
+                        {/* Top Animal Profile Header */}
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              {animal.image_url ? (
+                                <img
+                                  src={animal.image_url}
+                                  alt={animal.animal_code}
+                                  className="h-14 w-14 rounded-2xl object-cover border-2 border-emerald-400/50 shrink-0 shadow-sm"
+                                />
+                              ) : (
+                                <div className="h-14 w-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 border border-emerald-300/40">
+                                  <Tractor className="h-7 w-7" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <Link
+                                    to={`/livestock/${animal.id}`}
+                                    className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                                  >
+                                    {animal.animal_code}
+                                    {animal.animal_name ? ` (${animal.animal_name})` : ""}
+                                  </Link>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(
+                                      animal.health_status
+                                    )}`}
+                                  >
+                                    {animal.health_status || "Healthy"}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                                  {animal.species === "Goat" ? "Goat (Kambing)" : animal.species} &bull;{" "}
+                                  {animal.breed || "Standard"} &bull;{" "}
+                                  {animal.gender === "Female" ? "♀ Babae" : "♂ Lalaki"}
+                                </p>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                  Edad: <strong>{calculateAge(animal.birth_date)}</strong> &bull; Timbang:{" "}
+                                  <strong>{animal.weight ? `${animal.weight} kg` : "—"}</strong>
+                                </p>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 ${
+                                animalShots.length > 0
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                                  : "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                              }`}
+                            >
+                              {animalShots.length} Naiturok
+                            </span>
+                          </div>
+
+                          {/* Mga Naiturok sa Kanya List */}
+                          <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <Syringe className="h-3.5 w-3.5 text-emerald-500" />
+                                Mga Naiturok / Naibigay na Gamot
+                              </span>
+                            </div>
+
+                            {animalShots.length === 0 ? (
+                              <p className="text-xs text-slate-400 italic py-2 text-center">
+                                Wala pang naitatalang naiturok kay {animal.animal_code}.
+                              </p>
+                            ) : (
+                              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-52 overflow-y-auto pr-1">
+                                {animalShots.map((shot) => {
+                                  const ts = formatTimestamp(shot.date_given)
+                                  return (
+                                    <div
+                                      key={shot.id}
+                                      className="py-2 first:pt-1 last:pb-1 flex items-start justify-between gap-2"
+                                    >
+                                      <div className="min-w-0 space-y-0.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                                            {shot.vaccine_name}
+                                          </span>
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                                            {shot.vaccine_type || "General"}
+                                          </span>
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                                            {shot.dose || 1} {shot.dose_unit || "dose"}
+                                          </span>
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                          Naiturok: {ts.full}
+                                          {shot.next_due_date
+                                            ? ` • Next: ${formatTimestamp(shot.next_due_date).date}`
+                                            : ""}
+                                        </p>
+                                        {shot.notes && (
+                                          <p className="text-[11px] text-slate-500 dark:text-slate-400 italic line-clamp-1">
+                                            &ldquo;{shot.notes}&rdquo;
+                                          </p>
+                                        )}
+                                      </div>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => handleOpenEditModal(shot)}
+                                        className="h-7 w-7 p-0 text-indigo-500 hover:text-indigo-700 shrink-0"
+                                        title="Edit record"
+                                      >
+                                        <Edit2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </div>
+                                  )
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Card Footer Actions */}
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                          <Link
+                            to={`/livestock/${animal.id}`}
+                            className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                          >
+                            Buksan ang Buong Profile &rarr;
+                          </Link>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleOpenModalWithAnimal(animal)}
+                            className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3"
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Turukan
+                          </Button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()
           ) : filteredRecords.length === 0 ? (
             <div className="text-center py-16 px-4">
               <div className="h-16 w-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
@@ -996,9 +1262,12 @@ export default function Vaccinations() {
                             </div>
                           )}
                           <div className="min-w-0">
-                            <span className="font-extrabold text-slate-900 dark:text-white block">
+                            <Link
+                              to={`/livestock/${v.animal_id}`}
+                              className="font-extrabold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 block"
+                            >
                               {v.animal?.animal_code ? `Tag: ${v.animal.animal_code}` : `Animal #${v.animal_id}`}
-                            </span>
+                            </Link>
                             <span className="text-xs text-slate-500 dark:text-slate-400">
                               {v.animal?.species || "Livestock"} {v.animal?.breed ? `• ${v.animal.breed}` : ""}
                             </span>
@@ -1091,9 +1360,12 @@ export default function Vaccinations() {
                                 </div>
                               )}
                               <div>
-                                <span className="font-bold text-slate-900 dark:text-white block">
+                                <Link
+                                  to={`/livestock/${v.animal_id}`}
+                                  className="font-bold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 block"
+                                >
                                   {v.animal?.animal_code ? `Tag: ${v.animal.animal_code}` : `Animal #${v.animal_id}`}
-                                </span>
+                                </Link>
                                 <div className="text-xs text-slate-500 dark:text-slate-400">
                                   {v.animal?.species || "Livestock"} {v.animal?.breed ? `• ${v.animal.breed}` : ""}
                                 </div>

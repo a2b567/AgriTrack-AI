@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Search, Plus, X, Camera, Tractor, Trash2, AlertTriangle } from "lucide-react"
+import { Search, Plus, X, Camera, Tractor, Trash2, AlertTriangle, Syringe } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import {
   calculateAge,
@@ -53,6 +53,9 @@ export default function LivestockPage() {
   const [deletingAnimal, setDeletingAnimal] = useState<Livestock | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [statusUpdatingId, setStatusUpdatingId] = useState<number | null>(null)
+  const [injectionsByAnimal, setInjectionsByAnimal] = useState<
+    Record<number, { count: number; latestName: string }>
+  >({})
 
   const [formData, setFormData] = useState({
     animal_code: "",
@@ -85,12 +88,28 @@ export default function LivestockPage() {
 
   const fetchAnimals = async () => {
     try {
-      const response = await api.get("/livestock/")
+      const [response, vacRes] = await Promise.all([
+        api.get("/livestock/"),
+        api.get("/vaccinations/").catch(() => ({ data: [] })),
+      ])
       if (Array.isArray(response.data)) {
         setAnimals(response.data)
         try {
           sessionStorage.setItem("agritrack_livestock_cache", JSON.stringify(response.data))
         } catch {}
+      }
+      if (Array.isArray(vacRes.data)) {
+        const map: Record<number, { count: number; latestName: string }> = {}
+        for (const v of vacRes.data) {
+          const aid = Number(v.animal_id)
+          if (!aid) continue
+          if (!map[aid]) {
+            map[aid] = { count: 1, latestName: v.vaccine_name || "Gamot" }
+          } else {
+            map[aid].count += 1
+          }
+        }
+        setInjectionsByAnimal(map)
       }
     } catch (error) {
       console.error("Failed to fetch livestock", error)
@@ -358,6 +377,16 @@ export default function LivestockPage() {
                           <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                             {animal.species} • {animal.breed || "Standard"}
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/livestock/${animal.id}`)}
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline"
+                          >
+                            <Syringe className="h-3 w-3" />
+                            {injectionsByAnimal[animal.id]
+                              ? `${injectionsByAnimal[animal.id].count} Naiturok • Huli: ${injectionsByAnimal[animal.id].latestName}`
+                              : "Tingnan ang Profile / Mga Naiturok"}
+                          </button>
                         </div>
                       </div>
 
@@ -368,7 +397,7 @@ export default function LivestockPage() {
                           className="h-8 px-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                           onClick={() => navigate(`/livestock/${animal.id}`)}
                         >
-                          View
+                          Profile
                         </Button>
                         <Button
                           variant="ghost"
@@ -439,14 +468,30 @@ export default function LivestockPage() {
                               </div>
                             )}
                             <div className="min-w-0">
-                              <span className="font-bold text-slate-900 dark:text-white block">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/livestock/${animal.id}`)}
+                                className="font-bold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 text-left block"
+                              >
                                 {animal.animal_code}
                                 {animal.animal_name && (
                                   <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
                                     ({animal.animal_name})
                                   </span>
                                 )}
-                              </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/livestock/${animal.id}`)}
+                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline truncate max-w-[220px]"
+                              >
+                                <Syringe className="h-3 w-3 shrink-0" />
+                                <span className="truncate">
+                                  {injectionsByAnimal[animal.id]
+                                    ? `${injectionsByAnimal[animal.id].count} Naiturok (${injectionsByAnimal[animal.id].latestName})`
+                                    : "0 Naiturok • Buksan Profile"}
+                                </span>
+                              </button>
                             </div>
                           </div>
                         </td>
@@ -510,7 +555,7 @@ export default function LivestockPage() {
                               className="h-8 px-2.5 font-semibold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:text-white dark:hover:bg-slate-700"
                               onClick={() => navigate(`/livestock/${animal.id}`)}
                             >
-                              View
+                              Profile
                             </Button>
                             <Button
                               variant="ghost"
